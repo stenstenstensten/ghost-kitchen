@@ -370,14 +370,14 @@ function renderView() {
   let aspect = f.artH / f.artW
 
   if (focusIndex === 0) {
-    // the drawn content (its blank margins trimmed off), scaled to fill the
-    // art area edge to edge without stretching — whichever axis overflows
-    // gets trimmed evenly from both sides
+    // the whole drawn content (its blank margins trimmed off, plus a little
+    // breathing room), scaled to fit inside the art area without stretching
+    // or cutting anything off — the crop grows on whichever axis is short
     let ab = artBounds
-    let cropW = ab.w
-    let cropH = ab.h
-    if (cropW / cropH > aspect) cropW = cropH * aspect
-    else cropH = cropW / aspect
+    let cropW = ab.w * 1.04
+    let cropH = ab.h * 1.04
+    if (cropW / cropH > aspect) cropH = cropW / aspect
+    else cropW = cropH * aspect
     let cropX = ab.x + (ab.w - cropW) / 2
     let cropY = ab.y + (ab.h - cropH) / 2
     drawRotated(cropX, cropY, cropW, cropH, f)
