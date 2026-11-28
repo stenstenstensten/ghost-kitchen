@@ -192,6 +192,7 @@ function draw() {
   // mouseClicked()/renderView()) can pan/scale it without ever re-running
   // the (expensive) generative drawing
   artSnapshot = get()
+  colourThumbs = null // colour test: rebuild from the new artwork
 
   resizeCanvas(round(pageW), round(pageH), true)
   focusIndex = 0
@@ -421,6 +422,7 @@ function drawRazorLabel(x, y, w, h, number) {
 // the cached artSnapshot, never re-running the generative drawing.
 function renderView() {
   if (!artSnapshot) return
+  if (window.COLOUR_TEST) return drawColourTest()
 
   // the artwork sits inside the frame, above the text box
   let f = frameLayout()
@@ -712,7 +714,7 @@ function touchStarted() {
 let lastAdvanceTime = -1000
 
 function advanceFocus() {
-  if (!artSnapshot) return
+  if (!artSnapshot || window.COLOUR_TEST) return
 
   let now = millis()
   if (now - lastAdvanceTime < 200) return // collapse duplicate click+touch firings
@@ -2116,4 +2118,149 @@ let cartoons = {
     ],
     colours: { w: [50, 5, 98], t: [15, 40, 80], b: [15, 50, 70] },
   },
+}
+
+// ============================================================================
+// COLOUR TEST (only when the page sets window.COLOUR_TEST — see
+// tower-module-colours.html). The artwork is generated once in the base
+// colours, then recoloured pixel by pixel into each colourway, so every
+// option shows the exact same drawing side by side. The base colourway is
+// unchanged everywhere else.
+// ============================================================================
+
+// main: the towers' colour (replaces the indigo), accent: the outline slugs'
+// red core, bg: the background (replaces white), ink: the outline edges
+// (replaces black). Colours are [hue, saturation, brightness].
+let colourways = [
+  { name: 'Base', main: [240, 75, 60], accent: [0, 100, 100], bg: [0, 0, 100], ink: [0, 0, 0] },
+  { name: 'Forest', main: [155, 70, 38], accent: [25, 90, 100], bg: [40, 8, 97], ink: [150, 40, 12] },
+  { name: 'Terracotta', main: [12, 72, 62], accent: [180, 70, 62], bg: [35, 7, 97], ink: [10, 40, 18] },
+  { name: 'Plum & mustard', main: [305, 55, 42], accent: [45, 90, 95], bg: [340, 5, 98], ink: [300, 40, 15] },
+  { name: 'Ink', main: [228, 45, 22], accent: [0, 90, 92], bg: [40, 5, 92], ink: [228, 40, 10] },
+  { name: 'Electric on black', main: [222, 80, 95], accent: [330, 75, 100], bg: [0, 0, 6], ink: [0, 0, 0] },
+  { name: 'Saffron on black', main: [44, 85, 95], accent: [188, 80, 95], bg: [230, 30, 8], ink: [0, 0, 0] },
+]
+
+// RGB 0-255 -> [h 0-360, s 0-100, b 0-100]
+function rgbToHsb(r, g, b) {
+  let mx = Math.max(r, g, b)
+  let mn = Math.min(r, g, b)
+  let d = mx - mn
+  let h = 0
+  if (d > 0) {
+    if (mx === r) h = ((g - b) / d) % 6
+    else if (mx === g) h = (b - r) / d + 2
+    else h = (r - g) / d + 4
+    h *= 60
+    if (h < 0) h += 360
+  }
+  return [h, mx === 0 ? 0 : (d / mx) * 100, (mx / 255) * 100]
+}
+
+// [h, s, b] -> [r, g, b] 0-255
+function hsbToRgb(h, s, v) {
+  s /= 100
+  v /= 100
+  let c_ = v * s
+  let x = c_ * (1 - Math.abs(((h / 60) % 2) - 1))
+  let m = v - c_
+  let [r, g, b] = h < 60 ? [c_, x, 0] : h < 120 ? [x, c_, 0] : h < 180 ? [0, c_, x] : h < 240 ? [0, x, c_] : h < 300 ? [x, 0, c_] : [c_, 0, x]
+  return [(r + m) * 255, (g + m) * 255, (b + m) * 255]
+}
+
+// recolours a copy of img from the base colours into colourway cw
+function recolour(img, cw) {
+  let out = img.get()
+  out.loadPixels()
+  let px = out.pixels
+  let bg = hsbToRgb(...cw.bg)
+  let ink = hsbToRgb(...cw.ink)
+  let accent = hsbToRgb(...cw.accent)
+  for (let i = 0; i < px.length; i += 4) {
+    let r = px[i], g = px[i + 1], b = px[i + 2]
+    let rgb = null
+    if (r > 235 && g > 235 && b > 235) rgb = bg // white background (and white details)
+    else if (Math.max(r, g, b) < 45) rgb = ink // black outline edges
+    else {
+      let [h, s, v] = rgbToHsb(r, g, b)
+      if (h > 205 && h < 265 && s > 25) {
+        // the indigo family: same relative shade, new colour
+        rgb = hsbToRgb(cw.main[0], Math.min(100, (s / 75) * cw.main[1]), Math.min(100, (v / 60) * cw.main[2]))
+      } else if ((h < 12 || h > 350) && s > 80 && v > 80) {
+        rgb = accent // the slugs' red core
+      }
+    }
+    if (rgb) {
+      px[i] = rgb[0]
+      px[i + 1] = rgb[1]
+      px[i + 2] = rgb[2]
+    }
+  }
+  out.updatePixels()
+  return out
+}
+
+let colourThumbs = null
+
+// a sheet of every colourway, each a small upright copy of the full view
+function drawColourTest() {
+  background(255)
+  let f = frameLayout()
+  let cols_ = 4
+  let rows_ = 2
+  let gap = pageW * 0.02
+  let labelH = 18
+  let cellW = (pageW - gap * (cols_ + 1)) / cols_
+  let cellH = (pageH - gap * (rows_ + 1)) / rows_ - labelH
+  let tw = cellW
+  let th = (tw * f.artH) / f.artW
+  if (th > cellH) {
+    th = cellH
+    tw = (th * f.artW) / f.artH
+  }
+
+  if (!colourThumbs) {
+    // one upright thumbnail of the full view (at 2x for crispness)...
+    let g = createGraphics(round(tw * 2), round(th * 2))
+    g.pixelDensity(1)
+    g.push()
+    g.translate(g.width / 2, g.height / 2)
+    g.rotate(HALF_PI)
+    g.image(
+      artSnapshot,
+      -g.height / 2,
+      -g.width / 2,
+      g.height,
+      g.width,
+      gridLeft - gridMargin,
+      gridTop - gridMargin,
+      cellW_(),
+      cellH_(),
+    )
+    g.pop()
+    let base = g.get()
+    g.remove()
+    // ...recoloured into each colourway
+    colourThumbs = colourways.map((cw) => recolour(base, cw))
+  }
+
+  textFont(boxFont)
+  textAlign(LEFT, TOP)
+  textSize(12)
+  noStroke()
+  for (let i = 0; i < colourways.length; i++) {
+    let x = gap + (i % cols_) * (cellW + gap) + (cellW - tw) / 2
+    let y = gap + floor(i / cols_) * (cellH + labelH + gap)
+    image(colourThumbs[i], x, y, tw, th)
+    fill(0)
+    text((i === 0 ? 'Base (current)' : i + '. ' + colourways[i].name), x, y + th + 4)
+  }
+}
+
+// the full view's crop size (12-cell grid plus margin), in snapshot pixels
+function cellW_() {
+  return cellW * cols + gridMargin * 2
+}
+function cellH_() {
+  return cellH * rows + gridMargin * 2
 }
