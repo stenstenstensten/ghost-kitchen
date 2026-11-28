@@ -1694,7 +1694,10 @@ function drawFontTest(f) {
 
   let maxChars = max(fontTestLines.map((l) => l.length))
   let cellW = (f.artW * 0.9) / maxChars
-  let cellH = (cellW * 4) / 3
+  // white space round each letter, so neighbours don't touch; the letter
+  // itself keeps its 3:4 shape inside it
+  let gapFrac = 0.12
+  let cellH = cellW * (1 - gapFrac * 2) * (4 / 3) + cellW * gapFrac * 2
   let totalH = cellH * fontTestLines.length
   if (totalH > f.artH * 0.9) {
     let k = (f.artH * 0.9) / totalH
@@ -1716,7 +1719,8 @@ function drawFontTest(f) {
       rect(x, y, cellW, cellH)
       noStroke()
       let ch = line_[c]
-      if (ch && ch !== ' ') drawPixelLetter(ch, x, y, cellW, cellH, i * 20 + c)
+      let g = cellW * gapFrac
+      if (ch && ch !== ' ') drawPixelLetter(ch, x + g, y + g, cellW - g * 2, cellH - g * 2, i * 20 + c)
     }
   }
   rectMode(CENTER)
