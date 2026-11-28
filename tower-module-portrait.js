@@ -48,6 +48,7 @@ let artSnapshot = null
 let crispZoom = true // false = the old soft, blurry zoom
 let pageW, pageH // page (window) size — see layoutPage()
 let artLW, artLH // the landscape canvas the artwork is generated on
+let gridMargin // space kept around the 12-cell grid in the full view
 
 // EXPERIMENT — one dedicated 3-colour palette per razor object (index 0-11,
 // matching objects 1-12), white stays the shared alternating background for
@@ -158,8 +159,17 @@ function computeLayout() {
 function draw() {
   layoutPage()
   let f = frameLayout()
-  artLW = round(f.artH)
-  artLH = round(f.artW)
+
+  // size the landscape canvas so its 12-cell grid, plus a small margin
+  // all round, is exactly the art area turned on its side. computeLayout()
+  // makes the grid 3/4 of the canvas height (the header and bottom rows
+  // take the rest) and the canvas width minus half a cell (the side
+  // columns), so work back from the grid size to the canvas size
+  gridMargin = min(f.artW, f.artH) * 0.03
+  let gw = f.artH - gridMargin * 2 // grid width, landscape
+  let gh = f.artW - gridMargin * 2 // grid height, landscape
+  artLW = round(gw + gh / 6)
+  artLH = round((gh * 4) / 3)
   resizeCanvas(artLW, artLH, true)
 
   generateArt()
@@ -365,10 +375,15 @@ function renderView() {
   let aspect = f.artH / f.artW
 
   if (focusIndex === 0) {
-    // the artwork was generated at exactly the art area's (turned) size, so
-    // it's shown whole: the grid's own outer rows and columns keep the 12
-    // cells inboard of the edges and the text box
-    drawRotated(0, 0, artLW, artLH, f)
+    // the 12-cell grid plus its margin, which was sized to fill the art
+    // area exactly — anything beyond (header/side flaps) falls outside
+    drawRotated(
+      gridLeft - gridMargin,
+      gridTop - gridMargin,
+      cellW * cols + gridMargin * 2,
+      cellH * rows + gridMargin * 2,
+      f,
+    )
   } else {
     let obj = razorObjects[focusIndex - 1]
     if (!obj) return
