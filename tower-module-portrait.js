@@ -55,6 +55,10 @@ let gridMargin // space kept around the 12-cell grid in the full view
 let showFontTest = false
 let pixelText = true // text box (title and steps) in the custom dot alphabet
 let cartoonTest = 'lemon' // TEMPORARY: cartoon shown at every zoom; null = off
+// where the cartoon sits: 'above' or 'below' its bauble, or 'centre' (small,
+// inside it). Press P to cycle through them while viewing
+let cartoonPlacements = ['above', 'below', 'centre']
+let cartoonPlacement = 'above'
 let fontTestLines = ['THE QUICK', 'BROWN FOX', 'JUMPS OVER', 'THE LAZY', 'GOOSE']
 
 // EXPERIMENT — one dedicated 3-colour palette per razor object (index 0-11,
@@ -421,7 +425,16 @@ function renderView() {
     if (cartoonTest) {
       let p = rotatedPoint(obj.x, obj.y, cropX, cropY, cropW, cropH, f)
       let scale = f.artH / cropW
-      drawCartoon(cartoonTest, p.x, p.y, max(obj.w, obj.h) * scale * 1.1)
+      let baubleW = obj.h * scale // on screen (the view is turned 90 degrees)
+      let baubleH = obj.w * scale
+      if (cartoonPlacement === 'centre') {
+        drawCartoon(cartoonTest, p.x, p.y, baubleW * 0.55)
+      } else {
+        let size = baubleW * 0.8
+        let offset = baubleH / 2 + size * 0.5
+        let dir = cartoonPlacement === 'above' ? -1 : 1
+        drawCartoon(cartoonTest, p.x, p.y + dir * offset, size)
+      }
     }
   }
 
@@ -665,6 +678,14 @@ function splitBalanced(str) {
 // fire both handlers for a single click/tap regardless.
 function mouseClicked() {
   advanceFocus()
+}
+
+function keyPressed() {
+  if (key === 'p' || key === 'P') {
+    let i = cartoonPlacements.indexOf(cartoonPlacement)
+    cartoonPlacement = cartoonPlacements[(i + 1) % cartoonPlacements.length]
+    renderView()
+  }
 }
 
 function touchStarted() {
@@ -1811,14 +1832,13 @@ function drawCartoon(name, x, y, s) {
 }
 
 let cartoons = {
-  // lemon: a wide oval body with a nub at each end, two leaves on top, a
-  // highlight and a little face — mirrored left/right like the reference
+  // lemon: a wide oval body with a nub at each end, two leaves on top and a
+  // highlight — mirrored left/right like the reference
   lemon(s, px) {
     let yellow = color(52, 85, 98)
     let darkYellow = color(46, 90, 86)
     let pale = color(56, 30, 100)
     let green = color(110, 60, 55)
-    let ink = color(240, 60, 18)
 
     // leaves and stalk first, so the body overlaps their base
     pixelOval(-0.2 * s, -0.42 * s, 0.26 * s, 0.14 * s, px, green)
@@ -1832,11 +1852,5 @@ let cartoons = {
 
     // highlight
     pixelOval(-0.22 * s, -0.16 * s, 0.22 * s, 0.1 * s, px, pale)
-
-    // face: two eyes and a smile
-    pixelOval(-0.14 * s, 0, 0.08 * s, 0.14 * s, px, ink)
-    pixelOval(0.14 * s, 0, 0.08 * s, 0.14 * s, px, ink)
-    pixelOval(0, 0.16 * s, 0.22 * s, 0.08 * s, px, ink)
-    pixelOval(0, 0.12 * s, 0.14 * s, 0.08 * s, px, yellow) // cuts the top off the smile
   },
 }
