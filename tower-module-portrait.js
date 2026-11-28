@@ -53,7 +53,7 @@ let gridMargin // space kept around the 12-cell grid in the full view
 // TEMPORARY — custom-letter test: a pangram laid over the full view, each
 // letter built from the sketch's chamfered-rectangle module. false = off
 let showFontTest = true
-let fontTestLines = ['THE QUICK', 'BLACK FOX', 'JUMPS OVER', 'THE LAZY', 'GOOSE']
+let fontTestLines = ['THE QUICK', 'BROWN FOX', 'JUMPS OVER', 'THE LAZY', 'GOOSE']
 
 // EXPERIMENT — one dedicated 3-colour palette per razor object (index 0-11,
 // matching objects 1-12), white stays the shared alternating background for
@@ -1618,13 +1618,14 @@ function findOpenSpot(
 // sketch's own chamfered-rectangle module (see getChamferedRectPoints())
 // ============================================================================
 
-// 4 rows of 3 dots per letter (the same 3 x 4 as the sketch's grid), 1 = dot
+// 4 rows of 3 dots per letter (the same 3 x 4 as the sketch's grid), 1 = dot.
+// B, E, S (3 x 5), N (4 x 4) and M, W (5 x 4) break the rule to read better
 let pixelFont = {
   A: ['010', '101', '111', '101'],
-  B: ['110', '111', '101', '111'],
+  B: ['110', '101', '110', '101', '110'],
   C: ['111', '100', '100', '111'],
   D: ['110', '101', '101', '110'],
-  E: ['111', '110', '100', '111'],
+  E: ['111', '100', '111', '100', '111'],
   F: ['111', '100', '110', '100'],
   G: ['111', '100', '101', '111'],
   H: ['101', '111', '101', '101'],
@@ -1632,17 +1633,17 @@ let pixelFont = {
   J: ['001', '001', '101', '111'],
   K: ['101', '110', '110', '101'],
   L: ['100', '100', '100', '111'],
-  M: ['111', '111', '101', '101'],
-  N: ['110', '101', '101', '101'],
+  M: ['10001', '11011', '10101', '10001'],
+  N: ['1001', '1101', '1011', '1001'],
   O: ['111', '101', '101', '111'],
   P: ['111', '101', '111', '100'],
   Q: ['111', '101', '111', '001'],
   R: ['111', '101', '110', '101'],
-  S: ['011', '100', '001', '110'],
+  S: ['111', '100', '111', '001', '111'],
   T: ['111', '010', '010', '010'],
   U: ['101', '101', '101', '111'],
   V: ['101', '101', '101', '010'],
-  W: ['101', '101', '111', '111'],
+  W: ['10001', '10101', '11011', '10001'],
   X: ['101', '010', '010', '101'],
   Y: ['101', '101', '010', '010'],
   Z: ['111', '011', '110', '111'],
@@ -1655,17 +1656,19 @@ function hash01(n) {
   return x - Math.floor(x)
 }
 
-// one letter in a cell at (x, y), cell size w x h: the cell split into a
-// 3x4 grid, each dot filling its whole square of that grid
+// one letter in a cell at (x, y), cell size w x h: the cell split into the
+// letter's own dot grid (usually 3x4), each dot filling its whole square
 function drawPixelLetter(ch, x, y, w, h, seed) {
   let glyph = pixelFont[ch]
   if (!glyph) return
-  let dw = w / 3
-  let dh = h / 4
-  for (let r = 0; r < 4; r++) {
-    for (let c = 0; c < 3; c++) {
+  let rows = glyph.length
+  let cols_ = glyph[0].length
+  let dw = w / cols_
+  let dh = h / rows
+  for (let r = 0; r < rows; r++) {
+    for (let c = 0; c < cols_; c++) {
       if (glyph[r][c] !== '1') continue
-      let n = seed * 100 + r * 3 + c
+      let n = seed * 100 + r * cols_ + c
       let col = color(
         hue(seedColour),
         constrain(saturation(seedColour) + (hash01(n) - 0.5) * 30, 0, 100),
