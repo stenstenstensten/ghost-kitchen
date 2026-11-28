@@ -54,7 +54,7 @@ let gridMargin // space kept around the 12-cell grid in the full view
 // letter built from the sketch's chamfered-rectangle module. false = off
 let showFontTest = false
 let pixelText = true // first letter of the text box in the custom dot alphabet
-let cartoonTest = 'lemon' // TEMPORARY: cartoon shown at every zoom; null = off
+let showCartoons = true // each step's cartoon (named in the recipe's icons list)
 // where each step's cartoon sits, taking turns: above its bauble, below it,
 // or small in its centre (see bakeCartoon())
 let cartoonPlacements = ['above', 'below', 'centre']
@@ -169,6 +169,8 @@ function computeLayout() {
 // the snapshot rotated. All the pixel sampling (outlines, open spots) runs
 // on the landscape canvas, exactly as in the original sketch.
 function draw() {
+  // wait for the recipe, since its steps choose the cartoons drawn in
+  if (!recipe) return
   layoutPage()
   let f = frameLayout()
 
@@ -349,7 +351,7 @@ function generateArt() {
         loadPixels() // the outline itself changed pixels — refresh again
       }
 
-      if (cartoonTest) bakeCartoon(razorObjects.length - 1, spot)
+      if (showCartoons) bakeCartoon(razorObjects.length - 1, spot)
     }
   }
 
@@ -362,6 +364,8 @@ function generateArt() {
 // the bauble, below it, then small in its centre. Above/below cartoons get
 // a white knockout round them and then their own traced outline.
 function bakeCartoon(k, spot) {
+  let name = recipe && recipe.icons ? recipe.icons[k] : null
+  if (!cartoons[name]) return
   let placement = cartoonPlacements[k % cartoonPlacements.length]
   // on screen, up is the landscape canvas's -x direction
   let size, cx
@@ -382,12 +386,12 @@ function bakeCartoon(k, spot) {
     let d = max(size * 0.14, min(cellW, cellH) * 0.06 * 1.8)
     cartoonOverride = bgColour
     for (let a = 0; a < TWO_PI; a += QUARTER_PI) {
-      drawCartoon(cartoonTest, cx + cos(a) * d, cy + sin(a) * d, size, -HALF_PI)
+      drawCartoon(name, cx + cos(a) * d, cy + sin(a) * d, size, -HALF_PI)
     }
     cartoonOverride = null
   }
 
-  drawCartoon(cartoonTest, cx, cy, size, -HALF_PI)
+  drawCartoon(name, cx, cy, size, -HALF_PI)
 
   // remember where it went, so the zoom can frame bauble and cartoon together
   razorObjects[k].cartoon = { x: cx, y: cy, w: size, h: size }
@@ -1865,26 +1869,203 @@ function drawCartoon(name, x, y, s, rot = 0) {
   pop()
 }
 
+// shorthand for the cartoons below: c(h, s, b) is an HSB colour
+function c(h, sat, b) {
+  return color(h, sat, b)
+}
+
+// each cartoon: (s, px) => draws centred on 0,0, about s across, every part a
+// pixelOval on the same px grid. Parts are listed back to front. Kept within
+// roughly half s of the centre so the outline keep-out zone covers them.
 let cartoons = {
-  // lemon: a wide oval body with a nub at each end, two leaves on top and a
-  // highlight — mirrored left/right like the reference
   lemon(s, px) {
-    let yellow = color(52, 85, 98)
-    let darkYellow = color(46, 90, 86)
-    let pale = color(56, 30, 100)
-    let green = color(110, 60, 55)
+    pixelOval(-0.2 * s, -0.42 * s, 0.26 * s, 0.14 * s, px, c(110, 60, 55))
+    pixelOval(0.2 * s, -0.42 * s, 0.26 * s, 0.14 * s, px, c(110, 60, 55))
+    pixelOval(0, -0.36 * s, 0.08 * s, 0.16 * s, px, c(30, 60, 40))
+    pixelOval(-0.5 * s, 0, 0.22 * s, 0.22 * s, px, c(46, 90, 86))
+    pixelOval(0.5 * s, 0, 0.22 * s, 0.22 * s, px, c(46, 90, 86))
+    pixelOval(0, 0, 0.92 * s, 0.66 * s, px, c(52, 85, 98))
+    pixelOval(-0.22 * s, -0.16 * s, 0.22 * s, 0.1 * s, px, c(56, 30, 100))
+  },
 
-    // leaves and stalk first, so the body overlaps their base
-    pixelOval(-0.2 * s, -0.42 * s, 0.26 * s, 0.14 * s, px, green)
-    pixelOval(0.2 * s, -0.42 * s, 0.26 * s, 0.14 * s, px, green)
-    pixelOval(0, -0.36 * s, 0.08 * s, 0.16 * s, px, color(30, 60, 40))
+  herbs(s, px) {
+    let stem = c(100, 55, 40)
+    let leaf = c(105, 60, 55)
+    for (let x of [-0.12, 0, 0.12]) pixelOval(x * s, 0.12 * s, 0.06 * s, 0.7 * s, px, stem)
+    for (let [x, y] of [[0.2, -0.26], [0.22, -0.04], [0.18, 0.16]]) {
+      pixelOval(-x * s, y * s, 0.24 * s, 0.13 * s, px, leaf)
+      pixelOval(x * s, y * s, 0.24 * s, 0.13 * s, px, leaf)
+    }
+    pixelOval(0, -0.4 * s, 0.14 * s, 0.22 * s, px, leaf)
+    pixelOval(0, 0.32 * s, 0.3 * s, 0.07 * s, px, c(30, 50, 45))
+  },
 
-    // body + end nubs
-    pixelOval(-0.5 * s, 0, 0.22 * s, 0.22 * s, px, darkYellow)
-    pixelOval(0.5 * s, 0, 0.22 * s, 0.22 * s, px, darkYellow)
-    pixelOval(0, 0, 0.92 * s, 0.66 * s, px, yellow)
+  bowl(s, px) {
+    pixelOval(0, 0.38 * s, 0.36 * s, 0.08 * s, px, c(210, 25, 60))
+    pixelOval(0, 0.12 * s, 0.86 * s, 0.56 * s, px, c(210, 30, 72))
+    pixelOval(0, -0.1 * s, 1.0 * s, 0.22 * s, px, c(210, 20, 85))
+    pixelOval(0, -0.12 * s, 0.8 * s, 0.14 * s, px, c(10, 35, 85))
+  },
 
-    // highlight
-    pixelOval(-0.22 * s, -0.16 * s, 0.22 * s, 0.1 * s, px, pale)
+  tray(s, px) {
+    pixelOval(0, 0.2 * s, 1.1 * s, 0.16 * s, px, c(220, 10, 55))
+    pixelOval(0, 0.12 * s, 1.1 * s, 0.06 * s, px, c(220, 8, 75))
+    for (let x of [-0.36, -0.12, 0.12, 0.36]) pixelOval(x * s, -0.02 * s, 0.2 * s, 0.2 * s, px, c(15, 40, 80))
+  },
+
+  pan(s, px) {
+    pixelOval(-0.55 * s, -0.06 * s, 0.22 * s, 0.08 * s, px, c(25, 50, 35))
+    pixelOval(0.55 * s, -0.06 * s, 0.22 * s, 0.08 * s, px, c(25, 50, 35))
+    pixelOval(0, 0.08 * s, 0.9 * s, 0.4 * s, px, c(220, 15, 25))
+    pixelOval(0, -0.06 * s, 0.9 * s, 0.14 * s, px, c(220, 10, 45))
+    for (let [x, y] of [[-0.2, -0.12], [0, -0.16], [0.2, -0.12]]) pixelOval(x * s, y * s, 0.16 * s, 0.16 * s, px, c(20, 60, 50))
+  },
+
+  garlic(s, px) {
+    pixelOval(0, 0.4 * s, 0.3 * s, 0.06 * s, px, c(35, 40, 60))
+    pixelOval(0, 0.08 * s, 0.7 * s, 0.62 * s, px, c(45, 12, 95))
+    pixelOval(-0.15 * s, 0.08 * s, 0.06 * s, 0.5 * s, px, c(40, 20, 82))
+    pixelOval(0.15 * s, 0.08 * s, 0.06 * s, 0.5 * s, px, c(40, 20, 82))
+    pixelOval(0, -0.3 * s, 0.14 * s, 0.22 * s, px, c(45, 15, 88))
+    pixelOval(0, -0.42 * s, 0.08 * s, 0.1 * s, px, c(35, 30, 70))
+  },
+
+  pot(s, px) {
+    pixelOval(-0.48 * s, 0, 0.16 * s, 0.08 * s, px, c(220, 10, 30))
+    pixelOval(0.48 * s, 0, 0.16 * s, 0.08 * s, px, c(220, 10, 30))
+    pixelOval(0, 0.12 * s, 0.8 * s, 0.56 * s, px, c(220, 12, 60))
+    pixelOval(0, -0.2 * s, 0.86 * s, 0.12 * s, px, c(220, 12, 40))
+    pixelOval(0, -0.3 * s, 0.12 * s, 0.1 * s, px, c(220, 12, 30))
+  },
+
+  carrot(s, px) {
+    let green = c(105, 60, 50)
+    pixelOval(-0.1 * s, -0.38 * s, 0.1 * s, 0.24 * s, px, green)
+    pixelOval(0.1 * s, -0.38 * s, 0.1 * s, 0.24 * s, px, green)
+    pixelOval(0, -0.42 * s, 0.08 * s, 0.26 * s, px, green)
+    let orange = c(25, 85, 95)
+    pixelOval(0, -0.15 * s, 0.32 * s, 0.3 * s, px, orange)
+    pixelOval(0, 0.05 * s, 0.26 * s, 0.3 * s, px, orange)
+    pixelOval(0, 0.22 * s, 0.18 * s, 0.24 * s, px, orange)
+    pixelOval(0, 0.36 * s, 0.1 * s, 0.16 * s, px, orange)
+  },
+
+  celery(s, px) {
+    let leaf = c(100, 60, 50)
+    pixelOval(-0.16 * s, -0.36 * s, 0.2 * s, 0.16 * s, px, leaf)
+    pixelOval(0.16 * s, -0.36 * s, 0.2 * s, 0.16 * s, px, leaf)
+    pixelOval(0, -0.42 * s, 0.2 * s, 0.16 * s, px, leaf)
+    pixelOval(-0.12 * s, 0.1 * s, 0.14 * s, 0.8 * s, px, c(85, 40, 78))
+    pixelOval(0.12 * s, 0.1 * s, 0.14 * s, 0.8 * s, px, c(85, 40, 78))
+    pixelOval(0, 0.08 * s, 0.14 * s, 0.84 * s, px, c(85, 45, 70))
+  },
+
+  stock(s, px) {
+    pixelOval(0.36 * s, 0.05 * s, 0.12 * s, 0.4 * s, px, c(210, 15, 70))
+    pixelOval(0, 0.08 * s, 0.6 * s, 0.7 * s, px, c(210, 15, 88))
+    pixelOval(-0.32 * s, -0.22 * s, 0.12 * s, 0.1 * s, px, c(210, 15, 88))
+    pixelOval(0, 0.18 * s, 0.5 * s, 0.46 * s, px, c(35, 70, 85))
+  },
+
+  pasta(s, px) {
+    let rows = [[-0.2, 2], [-0.05, 3], [0.1, 4], [0.25, 5]]
+    for (let [y, n] of rows) {
+      for (let i = 0; i < n; i++) {
+        let x = (i - (n - 1) / 2) * 0.18
+        pixelOval(x * s, y * s, 0.14 * s, 0.1 * s, px, i % 2 ? c(42, 45, 90) : c(38, 50, 80))
+      }
+    }
+  },
+
+  meatballs(s, px) {
+    let ball = c(20, 55, 55)
+    let shine = c(25, 35, 75)
+    for (let [x, y] of [[-0.2, 0.15], [0.2, 0.15], [0, -0.15]]) {
+      pixelOval(x * s, y * s, 0.38 * s, 0.38 * s, px, ball)
+      pixelOval((x - 0.06) * s, (y - 0.07) * s, 0.12 * s, 0.07 * s, px, shine)
+    }
+  },
+
+  zucchini(s, px) {
+    pixelOval(-0.55 * s, 0, 0.12 * s, 0.12 * s, px, c(35, 50, 40))
+    pixelOval(0, 0, 1.0 * s, 0.32 * s, px, c(120, 60, 40))
+    pixelOval(0, -0.04 * s, 0.8 * s, 0.06 * s, px, c(110, 40, 62))
+    pixelOval(0.52 * s, 0, 0.1 * s, 0.14 * s, px, c(55, 70, 85))
+  },
+
+  chilli(s, px) {
+    pixelOval(0, -0.44 * s, 0.06 * s, 0.12 * s, px, c(110, 60, 45))
+    pixelOval(0, -0.36 * s, 0.16 * s, 0.1 * s, px, c(110, 60, 45))
+    let red = c(2, 85, 85)
+    pixelOval(0, -0.1 * s, 0.3 * s, 0.4 * s, px, red)
+    pixelOval(0.02 * s, 0.15 * s, 0.22 * s, 0.3 * s, px, red)
+    pixelOval(0.06 * s, 0.32 * s, 0.12 * s, 0.2 * s, px, red)
+    pixelOval(-0.06 * s, -0.16 * s, 0.06 * s, 0.14 * s, px, c(8, 50, 100))
+  },
+
+  spices(s, px) {
+    pixelOval(0, 0.1 * s, 0.56 * s, 0.62 * s, px, c(200, 12, 88))
+    pixelOval(0, 0.18 * s, 0.46 * s, 0.46 * s, px, c(15, 80, 78))
+    pixelOval(0, 0.12 * s, 0.46 * s, 0.16 * s, px, c(45, 20, 96))
+    pixelOval(0, -0.26 * s, 0.5 * s, 0.14 * s, px, c(220, 15, 30))
+  },
+
+  lentils(s, px) {
+    pixelOval(0, 0.15 * s, 0.8 * s, 0.5 * s, px, c(40, 25, 80))
+    pixelOval(0, -0.05 * s, 0.86 * s, 0.18 * s, px, c(40, 15, 92))
+    pixelOval(0, -0.12 * s, 0.6 * s, 0.22 * s, px, c(18, 80, 90))
+    for (let x of [-0.16, 0, 0.16]) pixelOval(x * s, -0.14 * s, 0.06 * s, 0.05 * s, px, c(15, 85, 70))
+  },
+
+  mushroom(s, px) {
+    pixelOval(0, 0.28 * s, 0.3 * s, 0.36 * s, px, c(40, 15, 92))
+    pixelOval(0, 0.08 * s, 0.7 * s, 0.12 * s, px, c(35, 30, 75))
+    pixelOval(0, -0.1 * s, 0.9 * s, 0.5 * s, px, c(25, 55, 50))
+    pixelOval(-0.2 * s, -0.18 * s, 0.1 * s, 0.08 * s, px, c(30, 30, 75))
+    pixelOval(0.18 * s, -0.2 * s, 0.1 * s, 0.08 * s, px, c(30, 30, 75))
+  },
+
+  beetroot(s, px) {
+    let green = c(110, 55, 45)
+    pixelOval(-0.12 * s, -0.36 * s, 0.12 * s, 0.3 * s, px, green)
+    pixelOval(0.12 * s, -0.36 * s, 0.12 * s, 0.3 * s, px, green)
+    pixelOval(0, -0.26 * s, 0.06 * s, 0.14 * s, px, c(330, 65, 50))
+    pixelOval(0, 0.42 * s, 0.08 * s, 0.18 * s, px, c(330, 70, 45))
+    pixelOval(0, 0.08 * s, 0.6 * s, 0.6 * s, px, c(330, 70, 45))
+    pixelOval(-0.14 * s, -0.04 * s, 0.12 * s, 0.08 * s, px, c(330, 45, 65))
+  },
+
+  onion(s, px) {
+    pixelOval(0, 0.4 * s, 0.24 * s, 0.06 * s, px, c(35, 40, 60))
+    pixelOval(0, 0.08 * s, 0.66 * s, 0.62 * s, px, c(320, 50, 55))
+    pixelOval(-0.16 * s, 0.08 * s, 0.06 * s, 0.5 * s, px, c(320, 35, 72))
+    pixelOval(0.16 * s, 0.08 * s, 0.06 * s, 0.5 * s, px, c(320, 35, 72))
+    pixelOval(0, -0.3 * s, 0.16 * s, 0.18 * s, px, c(320, 50, 45))
+  },
+
+  flour(s, px) {
+    pixelOval(0, 0.1 * s, 0.66 * s, 0.7 * s, px, c(35, 40, 80))
+    pixelOval(0, -0.28 * s, 0.56 * s, 0.12 * s, px, c(35, 45, 65))
+    pixelOval(0, 0.12 * s, 0.4 * s, 0.24 * s, px, c(45, 15, 98))
+    pixelOval(0, -0.4 * s, 0.3 * s, 0.12 * s, px, c(45, 8, 96))
+  },
+
+  rocket(s, px) {
+    let leaf = c(100, 60, 50)
+    pixelOval(0, 0.38 * s, 0.06 * s, 0.2 * s, px, c(90, 30, 75))
+    pixelOval(-0.2 * s, 0, 0.18 * s, 0.6 * s, px, leaf)
+    pixelOval(0.2 * s, 0, 0.18 * s, 0.6 * s, px, leaf)
+    pixelOval(0, -0.08 * s, 0.2 * s, 0.7 * s, px, c(100, 65, 42))
+    for (let [x, y] of [[0.32, -0.1], [0.3, 0.12]]) {
+      pixelOval(-x * s, y * s, 0.12 * s, 0.12 * s, px, leaf)
+      pixelOval(x * s, y * s, 0.12 * s, 0.12 * s, px, leaf)
+    }
+  },
+
+  yoghurt(s, px) {
+    pixelOval(0, 0.15 * s, 0.8 * s, 0.5 * s, px, c(15, 50, 70))
+    pixelOval(0, 0, 0.86 * s, 0.12 * s, px, c(15, 40, 80))
+    pixelOval(0, -0.08 * s, 0.66 * s, 0.26 * s, px, c(50, 5, 98))
+    pixelOval(0, -0.2 * s, 0.2 * s, 0.1 * s, px, c(50, 10, 94))
   },
 }

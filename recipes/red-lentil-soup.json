@@ -15,5 +15,19 @@
     "Stir chopped rocket into the soup and simmer a few minutes longer.",
     "Fry little fritters in a hot pan until golden on both sides.",
     "Add lemon juice to the soup. Serve with the fritters and yoghurt."
+  ],
+  "icons": [
+    "zucchini",
+    "chilli",
+    "spices",
+    "lentils",
+    "mushroom",
+    "pot",
+    "beetroot",
+    "onion",
+    "flour",
+    "rocket",
+    "pan",
+    "yoghurt"
   ]
 }

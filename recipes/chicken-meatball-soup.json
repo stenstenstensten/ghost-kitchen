@@ -15,5 +15,19 @@
     "Simmer for five minutes, then add a cup of orzo or broken spaghetti.",
     "Simmer until the pasta is al dente. Add the meatballs to the soup.",
     "Finish with a squeeze of lemon juice and some chopped herbs."
+  ],
+  "icons": [
+    "herbs",
+    "bowl",
+    "tray",
+    "pan",
+    "garlic",
+    "pot",
+    "carrot",
+    "celery",
+    "stock",
+    "pasta",
+    "meatballs",
+    "lemon"
   ]
 }
