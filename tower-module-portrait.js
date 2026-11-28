@@ -49,6 +49,10 @@ let crispZoom = true // false = the old soft, blurry zoom
 let pageW, pageH // page (window) size — see layoutPage()
 let artLW, artLH // the landscape canvas the artwork is generated on
 let gridMargin // space kept around the 12-cell grid in the full view
+// how big the artwork is drawn (its art area's shorter side, in px) before
+// it's scaled to the screen: smaller = chunkier slugs and lines. 460 matches
+// the '50% of iPhone' export
+let lookSize = 460
 
 // TEMPORARY — custom-letter test: a pangram laid over the full view, each
 // letter built from the sketch's chamfered-rectangle module. false = off
@@ -179,9 +183,17 @@ function draw() {
   // makes the grid 3/4 of the canvas height (the header and bottom rows
   // take the rest) and the canvas width minus half a cell (the side
   // columns), so work back from the grid size to the canvas size
-  gridMargin = min(f.artW, f.artH) * 0.03
-  let gw = f.artH - gridMargin * 2 // grid width, landscape
-  let gh = f.artW - gridMargin * 2 // grid height, landscape
+  //
+  // The artwork is drawn at a fixed size (lookSize) and then scaled to fit
+  // the screen, so it has the same chunky look on every screen. The outline
+  // slugs and fine lines are a fixed number of pixels, so drawing smaller
+  // makes them bigger relative to everything else.
+  let k = lookSize / min(f.artW, f.artH)
+  let aw = f.artW * k
+  let ah = f.artH * k
+  gridMargin = min(aw, ah) * 0.03
+  let gw = ah - gridMargin * 2 // grid width, landscape
+  let gh = aw - gridMargin * 2 // grid height, landscape
   artLW = round(gw + gh / 6)
   artLH = round((gh * 4) / 3)
   resizeCanvas(artLW, artLH, true)
