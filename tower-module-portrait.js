@@ -2135,8 +2135,8 @@ let cartoons = {
 // (replaces black). Colours are [hue, saturation, brightness].
 //
 // The dark set used by the digital version (tower-module-dark.html): each
-// generation picks one at random, so every iteration has its own tone. All
-// blues, each a slightly different shade.
+// recipe names its own fixed one ("colourway" in its file). All blues, each
+// a slightly different shade.
 let darkColourways = [
   { name: 'Electric blue', main: [222, 80, 95], accent: [35, 90, 100], bg: [225, 35, 8], ink: [0, 0, 0] },
   { name: 'Cobalt', main: [215, 85, 80], accent: [44, 85, 95], bg: [215, 40, 7], ink: [0, 0, 0] },
@@ -2159,6 +2159,12 @@ let pageBg = null // page and text-box surround colour; null = bgColour (white)
 // (pass an index to choose one, e.g. when exporting all 12)
 let baseSnapshot = null // the artwork in its original colours, before recolouring
 function applyDarkColourway(i) {
+  // each recipe has its own fixed blue, named in its file ("colourway");
+  // random only if it doesn't name one
+  if (i === undefined && recipe && recipe.colourway) {
+    i = darkColourways.findIndex((cw) => cw.name === recipe.colourway)
+    if (i < 0) i = undefined
+  }
   if (i === undefined) i = floor(Math.random() * darkColourways.length)
   let cw = darkColourways[i]
   if (!baseSnapshot) baseSnapshot = artSnapshot
