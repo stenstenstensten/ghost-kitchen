@@ -2135,21 +2135,21 @@ let cartoons = {
 // (replaces black). Colours are [hue, saturation, brightness].
 //
 // The dark set used by the digital version (tower-module-dark.html): each
-// generation picks one at random, so every iteration has its own tone. Blues
-// and saffrons, no pinks or purples.
+// generation picks one at random, so every iteration has its own tone. All
+// blues, each a slightly different shade.
 let darkColourways = [
   { name: 'Electric blue', main: [222, 80, 95], accent: [35, 90, 100], bg: [225, 35, 8], ink: [0, 0, 0] },
   { name: 'Cobalt', main: [215, 85, 80], accent: [44, 85, 95], bg: [215, 40, 7], ink: [0, 0, 0] },
   { name: 'Cerulean', main: [200, 75, 90], accent: [25, 90, 100], bg: [205, 40, 8], ink: [0, 0, 0] },
-  { name: 'Teal', main: [180, 70, 75], accent: [50, 85, 98], bg: [190, 35, 7], ink: [0, 0, 0] },
-  { name: 'Turquoise', main: [170, 60, 85], accent: [4, 85, 95], bg: [180, 30, 6], ink: [0, 0, 0] },
   { name: 'Steel blue', main: [210, 40, 80], accent: [80, 70, 90], bg: [215, 20, 9], ink: [0, 0, 0] },
-  { name: 'Saffron', main: [44, 85, 95], accent: [188, 80, 95], bg: [230, 30, 8], ink: [0, 0, 0] },
-  { name: 'Amber', main: [35, 90, 98], accent: [215, 70, 100], bg: [220, 25, 7], ink: [0, 0, 0] },
-  { name: 'Gold', main: [50, 75, 90], accent: [175, 70, 85], bg: [200, 30, 7], ink: [0, 0, 0] },
-  { name: 'Tangerine', main: [25, 90, 98], accent: [200, 60, 100], bg: [210, 35, 8], ink: [0, 0, 0] },
-  { name: 'Lime', main: [80, 70, 85], accent: [30, 90, 100], bg: [160, 30, 6], ink: [0, 0, 0] },
-  { name: 'Emerald', main: [150, 70, 75], accent: [44, 85, 95], bg: [160, 35, 6], ink: [0, 0, 0] },
+  { name: 'Ultramarine', main: [230, 85, 85], accent: [45, 90, 100], bg: [232, 40, 7], ink: [0, 0, 0] },
+  { name: 'Azure', main: [208, 70, 98], accent: [30, 85, 100], bg: [210, 35, 8], ink: [0, 0, 0] },
+  { name: 'Sky', main: [198, 55, 95], accent: [40, 95, 98], bg: [205, 30, 9], ink: [0, 0, 0] },
+  { name: 'Prussian', main: [205, 80, 60], accent: [48, 80, 98], bg: [205, 45, 6], ink: [0, 0, 0] },
+  { name: 'Royal', main: [225, 75, 75], accent: [20, 90, 100], bg: [228, 35, 7], ink: [0, 0, 0] },
+  { name: 'Cornflower', main: [220, 50, 92], accent: [50, 85, 95], bg: [222, 25, 9], ink: [0, 0, 0] },
+  { name: 'Denim', main: [212, 55, 68], accent: [35, 80, 95], bg: [214, 30, 8], ink: [0, 0, 0] },
+  { name: 'Ice blue', main: [195, 35, 98], accent: [28, 90, 100], bg: [200, 25, 8], ink: [0, 0, 0] },
 ]
 
 let pageBg = null // page and text-box surround colour; null = bgColour (white)
