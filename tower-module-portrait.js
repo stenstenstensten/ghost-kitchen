@@ -52,7 +52,8 @@ let gridMargin // space kept around the 12-cell grid in the full view
 
 // TEMPORARY — custom-letter test: a pangram laid over the full view, each
 // letter built from the sketch's chamfered-rectangle module. false = off
-let showFontTest = true
+let showFontTest = false
+let pixelTitle = true // recipe title (full view) in the custom dot alphabet
 let fontTestLines = ['THE QUICK', 'BROWN FOX', 'JUMPS OVER', 'THE LAZY', 'GOOSE']
 
 // EXPERIMENT — one dedicated 3-colour palette per razor object (index 0-11,
@@ -521,8 +522,17 @@ function drawTextBox(f) {
   textAlign(LEFT, BASELINE)
   fill(boxText)
   let textSoft = f.b * 0.04 // much smaller nudge than the panel, so it stays readable
-  softly(textSoft, () => text(body.charAt(0), left + capMargin, bottom - capMargin))
-  let capW = textWidth(body.charAt(0))
+  // full view: the title in the custom dot alphabet (see drawPixelLetter())
+  let pixel = textGrid && isTitle && pixelTitle
+  let capW
+  if (pixel) {
+    let capH = innerH - capMargin * 2
+    capW = capH * 0.75
+    drawPixelLetter(body.charAt(0), left + capMargin, top + capMargin, capW, capH, 999, boxText)
+  } else {
+    softly(textSoft, () => text(body.charAt(0), left + capMargin, bottom - capMargin))
+    capW = textWidth(body.charAt(0))
+  }
 
   let textLeft = textGrid ? left + capW + capMargin * 2 : left + capW + pad * 0.6
   let textW = right - textLeft
@@ -535,7 +545,7 @@ function drawTextBox(f) {
   let n = lines.length
 
   if (textGrid) {
-    drawLetterGrid(lines, left, textLeft, right, top, bottom, textSoft)
+    drawLetterGrid(lines, left, textLeft, right, top, bottom, textSoft, pixel)
     return
   }
 
@@ -557,7 +567,7 @@ function drawTextBox(f) {
 // cell per character (letters and spaces), ruled with very fine white lines,
 // with one unstretched letter centred in each cell. The drop cap gets its
 // own full-height cell on the left.
-function drawLetterGrid(lines, left, textLeft, right, top, bottom, textSoft) {
+function drawLetterGrid(lines, left, textLeft, right, top, bottom, textSoft, pixel) {
   let n = lines.length
   let rowH = (bottom - top) / n
   let size = (rowH * 0.62) / 0.7 // cap height ~62% of the row
@@ -593,6 +603,19 @@ function drawLetterGrid(lines, left, textLeft, right, top, bottom, textSoft) {
     for (let c = 0; c < lines[i].length; c++) {
       let ch = lines[i][c]
       if (ch === ' ') continue
+      if (pixel) {
+        // dot letter, 3:4, with white space round it inside its cell
+        let lh = rowH * 0.76
+        let lw = lh * 0.75
+        if (lw > cellW * 0.76) {
+          lw = cellW * 0.76
+          lh = lw / 0.75
+        }
+        let lx = textLeft + (c + 0.5) * cellW - lw / 2
+        let ly = top + i * rowH + (rowH - lh) / 2
+        drawPixelLetter(ch, lx, ly, lw, lh, i * 50 + c, boxText)
+        continue
+      }
       let sx = min(1, (cellW * 0.85) / textWidth(ch))
       push()
       translate(textLeft + (c + 0.5) * cellW, baseline)
@@ -1658,7 +1681,7 @@ function hash01(n) {
 
 // one letter in a cell at (x, y), cell size w x h: the cell split into the
 // letter's own dot grid (usually 3x4), each dot filling its whole square
-function drawPixelLetter(ch, x, y, w, h, seed) {
+function drawPixelLetter(ch, x, y, w, h, seed, baseColour = seedColour) {
   let glyph = pixelFont[ch]
   if (!glyph) return
   let rows = glyph.length
@@ -1671,8 +1694,8 @@ function drawPixelLetter(ch, x, y, w, h, seed) {
       let n = seed * 100 + r * cols_ + c
       let col = color(
         hue(seedColour),
-        constrain(saturation(seedColour) + (hash01(n) - 0.5) * 30, 0, 100),
-        constrain(brightness(seedColour) + (hash01(n + 7) - 0.5) * 30, 0, 100),
+        constrain(saturation(baseColour) + (hash01(n) - 0.5) * 30, 0, 100),
+        constrain(brightness(baseColour) + (hash01(n + 7) - 0.5) * 30, 0, 100),
       )
       drawChamferedRect(
         x + dw * (c + 0.5),
