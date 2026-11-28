@@ -53,13 +53,13 @@ let gridMargin // space kept around the 12-cell grid in the full view
 // TEMPORARY — custom-letter test: a pangram laid over the full view, each
 // letter built from the sketch's chamfered-rectangle module. false = off
 let showFontTest = false
-let pixelText = true // text box (title and steps) in the custom dot alphabet
+let pixelText = true // first letter of the text box in the custom dot alphabet
 let cartoonTest = 'lemon' // TEMPORARY: cartoon shown at every zoom; null = off
-// where the cartoon sits: 'above' or 'below' its bauble, or 'centre' (small,
-// inside it). Press P to cycle through them while viewing
+// where each step's cartoon sits, taking turns: above its bauble, below it,
+// or small in its centre (see bakeCartoon())
 let cartoonPlacements = ['above', 'below', 'centre']
-let cartoonPlacement = 'above'
-let cartoonCycle = true // TEMPORARY: step 1 above, 2 below, 3 centre, repeating
+let outlineSkipZones = [] // ellipses {x, y, rx, ry} the outline never draws inside — see bakeCartoon()
+let cartoonOverride = null // when set, every cartoon part is drawn in this colour (the white knockout)
 let fontTestLines = ['THE QUICK', 'BROWN FOX', 'JUMPS OVER', 'THE LAZY', 'GOOSE']
 
 // EXPERIMENT — one dedicated 3-colour palette per razor object (index 0-11,
@@ -209,6 +209,7 @@ function generateArt() {
   background(bgColour)
 
   towerQueue = []
+  outlineSkipZones = []
 
   for (let i = 0; i < towerGrids.length; i++) {
     let index = towerGrids[i]
@@ -347,10 +348,59 @@ function generateArt() {
         )
         loadPixels() // the outline itself changed pixels — refresh again
       }
+
+      if (cartoonTest) bakeCartoon(razorObjects.length - 1, spot)
     }
   }
 
   noLoop()
+}
+
+// draws a step's cartoon into the artwork itself (on the landscape canvas,
+// turned so it shows upright once the view is rotated), so the outline
+// 'slugs' can wrap around it like everything else. Steps take turns: above
+// the bauble, below it, then small in its centre. Above/below cartoons get
+// a white knockout round them and then their own traced outline.
+function bakeCartoon(k, spot) {
+  let placement = cartoonPlacements[k % cartoonPlacements.length]
+  // on screen, up is the landscape canvas's -x direction
+  let size, cx
+  if (placement === 'centre') {
+    size = spot.h * 0.55
+    cx = spot.x
+  } else {
+    size = spot.h * 0.8
+    let offset = spot.w / 2 + size * 0.75
+    cx = spot.x + (placement === 'above' ? -offset : offset)
+  }
+  let cy = spot.y
+
+  if (placement !== 'centre') {
+    // white knockout: the cartoon's own shape in white, spread out a little
+    // in every direction, so there's a clean gap for the outline to sit in
+    // at least wide enough for the outline, which sits 0.06 cells out
+    let d = max(size * 0.14, min(cellW, cellH) * 0.06 * 1.8)
+    cartoonOverride = bgColour
+    for (let a = 0; a < TWO_PI; a += QUARTER_PI) {
+      drawCartoon(cartoonTest, cx + cos(a) * d, cy + sin(a) * d, size, -HALF_PI)
+    }
+    cartoonOverride = null
+  }
+
+  drawCartoon(cartoonTest, cx, cy, size, -HALF_PI)
+
+  // remember where it went, so the zoom can frame bauble and cartoon together
+  razorObjects[k].cartoon = { x: cx, y: cy, w: size, h: size }
+
+  // no outline inside the cartoon itself (it's turned, so its width runs
+  // along the canvas's y)
+  outlineSkipZones.push({ x: cx, y: cy, rx: size * 0.55, ry: size * 0.68 })
+
+  if (placement !== 'centre') {
+    loadPixels()
+    drawRazorObjectOutline(cx, cy, size * 1.3, size * 1.3, color(0, 100, 100))
+    loadPixels()
+  }
 }
 
 // small numbered badge identifying a razor object (1-7), sat just above it
@@ -399,6 +449,8 @@ function renderView() {
   } else {
     let obj = razorObjects[focusIndex - 1]
     if (!obj) return
+    // frame the bauble and its cartoon together
+    if (obj.cartoon) obj = unionBox(obj, obj.cartoon)
 
     // crop rectangle keeps the art area's (turned) aspect ratio, so the
     // zoomed image never looks stretched, sized around the object
@@ -420,43 +472,19 @@ function renderView() {
     drawingContext.imageSmoothingEnabled = !crispZoom
     drawRotated(cropX, cropY, cropW, cropH, f)
     drawingContext.imageSmoothingEnabled = true
-
-    // the step's little cartoon, sat over its bauble (TEMPORARY: the same
-    // test cartoon at every step until steps name their own)
-    if (cartoonTest) {
-      let p = rotatedPoint(obj.x, obj.y, cropX, cropY, cropW, cropH, f)
-      let scale = f.artH / cropW
-      let baubleW = obj.h * scale // on screen (the view is turned 90 degrees)
-      let baubleH = obj.w * scale
-      // TEMPORARY: each step uses the next placement in turn (step 1 above,
-      // 2 below, 3 centre, 4 above...) so clicking through shows all three
-      let placement = cartoonCycle
-        ? cartoonPlacements[(focusIndex - 1) % cartoonPlacements.length]
-        : cartoonPlacement
-      if (placement === 'centre') {
-        drawCartoon(cartoonTest, p.x, p.y, baubleW * 0.55)
-      } else {
-        let size = baubleW * 0.8
-        let offset = baubleH / 2 + size * 0.5
-        let dir = placement === 'above' ? -1 : 1
-        drawCartoon(cartoonTest, p.x, p.y + dir * offset, size)
-      }
-    }
   }
 
   if (recipe) drawTextBox(f)
   if (showFontTest && focusIndex === 0) drawFontTest(f)
 }
 
-// where a point in the landscape snapshot lands on screen, for a given
-// crop — the same mapping drawRotated() applies to the image
-function rotatedPoint(px, py, sx, sy, sw, sh, f) {
-  let u = (px - sx) / sw
-  let v = (py - sy) / sh
-  return {
-    x: f.artX + f.artW - v * f.artW,
-    y: f.artY + u * f.artH,
-  }
+// smallest centre-anchored box {x, y, w, h} holding both boxes
+function unionBox(a, b) {
+  let x1 = min(a.x - a.w / 2, b.x - b.w / 2)
+  let x2 = max(a.x + a.w / 2, b.x + b.w / 2)
+  let y1 = min(a.y - a.h / 2, b.y - b.h / 2)
+  let y2 = max(a.y + a.h / 2, b.y + b.h / 2)
+  return { x: (x1 + x2) / 2, y: (y1 + y2) / 2, w: x2 - x1, h: y2 - y1 }
 }
 
 // draws a crop of the landscape snapshot into the portrait art area,
@@ -561,7 +589,7 @@ function drawTextBox(f) {
   textAlign(LEFT, BASELINE)
   fill(boxText)
   let textSoft = f.b * 0.04 // much smaller nudge than the panel, so it stays readable
-  // title and steps in the custom dot alphabet (see drawPixelLetter())
+  // the drop cap in the custom dot alphabet (see drawPixelLetter())
   let pixel = textGrid && pixelText
   let capW
   if (pixel) {
@@ -584,7 +612,7 @@ function drawTextBox(f) {
   let n = lines.length
 
   if (textGrid) {
-    drawLetterGrid(lines, left, textLeft, right, top, bottom, textSoft, pixel)
+    drawLetterGrid(lines, left, textLeft, right, top, bottom, textSoft, false)
     return
   }
 
@@ -684,15 +712,6 @@ function splitBalanced(str) {
 // fire both handlers for a single click/tap regardless.
 function mouseClicked() {
   advanceFocus()
-}
-
-function keyPressed() {
-  if (key === 'p' || key === 'P') {
-    cartoonCycle = false
-    let i = cartoonPlacements.indexOf(cartoonPlacement)
-    cartoonPlacement = cartoonPlacements[(i + 1) % cartoonPlacements.length]
-    renderView()
-  }
 }
 
 function touchStarted() {
@@ -1379,6 +1398,13 @@ function traceOutlinePoint(
 
   if (offX < 0 || offX >= width || offY < 0 || offY >= height) return
   if (isSolidPixel(offX, offY, whiteThreshold)) return // no white gap here — skip
+  // keep out of baked cartoons: their little internal gaps (between leaves,
+  // round the stepped edges) would otherwise fill up with outline
+  for (let z of outlineSkipZones) {
+    let u = (offX - z.x) / z.rx
+    let v = (offY - z.y) / z.ry
+    if (u * u + v * v < 1) return
+  }
 
   // short tangent segment at the offset point, so adjacent samples read as
   // one wrapped line rather than a scatter of dots
@@ -1816,7 +1842,7 @@ function pixelOval(cx, cy, w, h, px, col) {
   let x0 = round(cx / px - nx / 2) * px
   let y0 = round(cy / px - ny / 2) * px
   noStroke()
-  fill(col)
+  fill(cartoonOverride || col)
   rectMode(CORNER)
   for (let j = 0; j < ny; j++) {
     for (let i = 0; i < nx; i++) {
@@ -1829,11 +1855,12 @@ function pixelOval(cx, cy, w, h, px, col) {
 }
 
 // draws a named cartoon centred at (x, y), about s across
-function drawCartoon(name, x, y, s) {
+function drawCartoon(name, x, y, s, rot = 0) {
   let fn = cartoons[name]
   if (!fn) return
   push()
   translate(x, y)
+  rotate(rot)
   fn(s, s / 14) // part sizes in s, all on a grid of s/14 cells
   pop()
 }
