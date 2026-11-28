@@ -55,9 +55,9 @@ let gridMargin // space kept around the 12-cell grid in the full view
 let showFontTest = false
 let pixelText = true // first letter of the text box in the custom dot alphabet
 let showCartoons = true // each step's cartoon (named in the recipe's icons list)
-// where each step's cartoon sits, taking turns: above its bauble, below it,
-// or small in its centre (see bakeCartoon())
-let cartoonPlacements = ['above', 'below', 'centre']
+// where each step's cartoon sits, taking turns: above its bauble, then below
+// it (see bakeCartoon())
+let cartoonPlacements = ['above', 'below']
 let outlineSkipZones = [] // ellipses {x, y, rx, ry} the outline never draws inside — see bakeCartoon()
 let cartoonOverride = null // when set, every cartoon part is drawn in this colour (the white knockout)
 let fontTestLines = ['THE QUICK', 'BROWN FOX', 'JUMPS OVER', 'THE LAZY', 'GOOSE']
@@ -80,7 +80,7 @@ let focusIndex = 0
 // can't pick a font weight, so tower-module.html loads only the weight wanted
 // (ExtraLight, 200) and the browser falls back to it
 let boxFont = 'IBM Plex Sans'
-let textBlue // dark blue for the box rule, set in setup()
+let textBlue // dark blue (used by the font test grid), set in setup()
 let boxFill, boxText // text box background and text colours, set in setup()
 let upperCaseText = true // TRYING: all caps in the text box
 let textGrid = true // TRYING: one letter per grid cell; false = stretched lines
@@ -361,35 +361,27 @@ function generateArt() {
 // draws a step's cartoon into the artwork itself (on the landscape canvas,
 // turned so it shows upright once the view is rotated), so the outline
 // 'slugs' can wrap around it like everything else. Steps take turns: above
-// the bauble, below it, then small in its centre. Above/below cartoons get
-// a white knockout round them and then their own traced outline.
+// the bauble, then below it. Each gets a white knockout round it and then
+// its own traced outline.
 function bakeCartoon(k, spot) {
   let name = recipe && recipe.icons ? recipe.icons[k] : null
   if (!cartoons[name]) return
   let placement = cartoonPlacements[k % cartoonPlacements.length]
   // on screen, up is the landscape canvas's -x direction
-  let size, cx
-  if (placement === 'centre') {
-    size = spot.h * 0.55
-    cx = spot.x
-  } else {
-    size = spot.h * 0.8
-    let offset = spot.w / 2 + size * 0.75
-    cx = spot.x + (placement === 'above' ? -offset : offset)
-  }
+  let size = spot.h * 0.8
+  let offset = spot.w / 2 + size * 0.75
+  let cx = spot.x + (placement === 'above' ? -offset : offset)
   let cy = spot.y
 
-  if (placement !== 'centre') {
-    // white knockout: the cartoon's own shape in white, spread out a little
-    // in every direction, so there's a clean gap for the outline to sit in
-    // at least wide enough for the outline, which sits 0.06 cells out
-    let d = max(size * 0.14, min(cellW, cellH) * 0.06 * 1.8)
-    cartoonOverride = bgColour
-    for (let a = 0; a < TWO_PI; a += QUARTER_PI) {
-      drawCartoon(name, cx + cos(a) * d, cy + sin(a) * d, size, -HALF_PI)
-    }
-    cartoonOverride = null
+  // white knockout: the cartoon's own shape in white, spread out a little
+  // in every direction, so there's a clean gap for the outline to sit in
+  // (at least wide enough for the outline, which sits 0.06 cells out)
+  let d = max(size * 0.14, min(cellW, cellH) * 0.06 * 1.8)
+  cartoonOverride = bgColour
+  for (let a = 0; a < TWO_PI; a += QUARTER_PI) {
+    drawCartoon(name, cx + cos(a) * d, cy + sin(a) * d, size, -HALF_PI)
   }
+  cartoonOverride = null
 
   drawCartoon(name, cx, cy, size, -HALF_PI)
 
@@ -400,11 +392,9 @@ function bakeCartoon(k, spot) {
   // along the canvas's y)
   outlineSkipZones.push({ x: cx, y: cy, rx: size * 0.55, ry: size * 0.68 })
 
-  if (placement !== 'centre') {
-    loadPixels()
-    drawRazorObjectOutline(cx, cy, size * 1.3, size * 1.3, color(0, 100, 100))
-    loadPixels()
-  }
+  loadPixels()
+  drawRazorObjectOutline(cx, cy, size * 1.3, size * 1.3, color(0, 100, 100))
+  loadPixels()
 }
 
 // small numbered badge identifying a razor object (1-7), sat just above it
@@ -542,7 +532,7 @@ function softly(d, drawFn, xScale = 1) {
 }
 
 // the text box, full width inside the border along the bottom: white band,
-// then a dark blue rule, then the text — a drop cap the full height of
+// then a plain blue panel, then the text — a drop cap the full height of
 // the text block, then the recipe title (full view) or the zoomed object's
 // step
 function drawTextBox(f) {
@@ -557,28 +547,23 @@ function drawTextBox(f) {
   let boxH = f.boxH
 
   let whiteBand = f.b * 0.3
-  let rule = max(2, f.b * 0.12)
 
   rectMode(CORNER)
   noStroke()
   fill(bgColour)
   rect(x, y, w, boxH)
-  // blue panel + rule, softened
-  softly(f.b * 0.2, () => {
-    fill(boxFill)
-    stroke(textBlue)
-    strokeWeight(rule)
-    rect(x + whiteBand, y + whiteBand, w - whiteBand * 2, boxH - whiteBand * 2)
-  })
+  // a plain blue panel (the white letter grid is drawn on it below)
+  fill(boxFill)
+  rect(x + whiteBand, y + whiteBand, w - whiteBand * 2, boxH - whiteBand * 2)
   rectMode(CENTER)
 
   // the letter grid fills the panel with just a small inset; stretched text
   // keeps more breathing room
   let pad = textGrid ? boxH * 0.04 : boxH * 0.16
-  let left = x + whiteBand + rule + pad
-  let top = y + whiteBand + rule + pad
-  let right = x + w - whiteBand - rule - pad
-  let bottom = y + boxH - whiteBand - rule - pad
+  let left = x + whiteBand + pad
+  let top = y + whiteBand + pad
+  let right = x + w - whiteBand - pad
+  let bottom = y + boxH - whiteBand - pad
   let innerH = bottom - top
 
   noStroke()
