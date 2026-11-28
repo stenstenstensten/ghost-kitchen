@@ -193,6 +193,8 @@ function draw() {
   // the (expensive) generative drawing
   artSnapshot = get()
   colourThumbs = null // colour test: rebuild from the new artwork
+  baseSnapshot = null
+  if (window.DARK_MODE) applyDarkColourway()
 
   resizeCanvas(round(pageW), round(pageH), true)
   focusIndex = 0
@@ -426,7 +428,7 @@ function renderView() {
 
   // the artwork sits inside the frame, above the text box
   let f = frameLayout()
-  background(bgColour)
+  background(pageBg || bgColour)
 
   // the snapshot is landscape; the art area is portrait. Crops are taken in
   // the snapshot's own (landscape) coordinates, so their width:height is the
@@ -553,7 +555,7 @@ function drawTextBox(f) {
 
   rectMode(CORNER)
   noStroke()
-  fill(bgColour)
+  fill(pageBg || bgColour)
   rect(x, y, w, boxH)
   // a plain blue panel (the white letter grid is drawn on it below)
   fill(boxFill)
@@ -2131,15 +2133,39 @@ let cartoons = {
 // main: the towers' colour (replaces the indigo), accent: the outline slugs'
 // red core, bg: the background (replaces white), ink: the outline edges
 // (replaces black). Colours are [hue, saturation, brightness].
-let colourways = [
-  { name: 'Base', main: [240, 75, 60], accent: [0, 100, 100], bg: [0, 0, 100], ink: [0, 0, 0] },
-  { name: 'Forest', main: [155, 70, 38], accent: [25, 90, 100], bg: [40, 8, 97], ink: [150, 40, 12] },
-  { name: 'Terracotta', main: [12, 72, 62], accent: [180, 70, 62], bg: [35, 7, 97], ink: [10, 40, 18] },
-  { name: 'Plum & mustard', main: [305, 55, 42], accent: [45, 90, 95], bg: [340, 5, 98], ink: [300, 40, 15] },
-  { name: 'Ink', main: [228, 45, 22], accent: [0, 90, 92], bg: [40, 5, 92], ink: [228, 40, 10] },
-  { name: 'Electric on black', main: [222, 80, 95], accent: [330, 75, 100], bg: [0, 0, 6], ink: [0, 0, 0] },
-  { name: 'Saffron on black', main: [44, 85, 95], accent: [188, 80, 95], bg: [230, 30, 8], ink: [0, 0, 0] },
+//
+// The dark set used by the digital version (tower-module-dark.html): each
+// generation picks one at random, so every iteration has its own tone. Blues
+// and saffrons, no pinks or purples.
+let darkColourways = [
+  { name: 'Electric blue', main: [222, 80, 95], accent: [35, 90, 100], bg: [225, 35, 8], ink: [0, 0, 0] },
+  { name: 'Cobalt', main: [215, 85, 80], accent: [44, 85, 95], bg: [215, 40, 7], ink: [0, 0, 0] },
+  { name: 'Cerulean', main: [200, 75, 90], accent: [25, 90, 100], bg: [205, 40, 8], ink: [0, 0, 0] },
+  { name: 'Teal', main: [180, 70, 75], accent: [50, 85, 98], bg: [190, 35, 7], ink: [0, 0, 0] },
+  { name: 'Turquoise', main: [170, 60, 85], accent: [4, 85, 95], bg: [180, 30, 6], ink: [0, 0, 0] },
+  { name: 'Steel blue', main: [210, 40, 80], accent: [80, 70, 90], bg: [215, 20, 9], ink: [0, 0, 0] },
+  { name: 'Saffron', main: [44, 85, 95], accent: [188, 80, 95], bg: [230, 30, 8], ink: [0, 0, 0] },
+  { name: 'Amber', main: [35, 90, 98], accent: [215, 70, 100], bg: [220, 25, 7], ink: [0, 0, 0] },
+  { name: 'Gold', main: [50, 75, 90], accent: [175, 70, 85], bg: [200, 30, 7], ink: [0, 0, 0] },
+  { name: 'Tangerine', main: [25, 90, 98], accent: [200, 60, 100], bg: [210, 35, 8], ink: [0, 0, 0] },
+  { name: 'Lime', main: [80, 70, 85], accent: [30, 90, 100], bg: [160, 30, 6], ink: [0, 0, 0] },
+  { name: 'Emerald', main: [150, 70, 75], accent: [44, 85, 95], bg: [160, 35, 6], ink: [0, 0, 0] },
 ]
+
+let pageBg = null // page and text-box surround colour; null = bgColour (white)
+
+// digital version: recolour the finished artwork into one of the dark
+// colourways, and match the page and text box to it
+// (pass an index to choose one, e.g. when exporting all 12)
+let baseSnapshot = null // the artwork in its original colours, before recolouring
+function applyDarkColourway(i) {
+  if (i === undefined) i = floor(Math.random() * darkColourways.length)
+  let cw = darkColourways[i]
+  if (!baseSnapshot) baseSnapshot = artSnapshot
+  artSnapshot = recolour(baseSnapshot, cw)
+  pageBg = color(...cw.bg)
+  boxFill = color(cw.main[0], cw.main[1], cw.main[2] * 0.7)
+}
 
 // RGB 0-255 -> [h 0-360, s 0-100, b 0-100]
 function rgbToHsb(r, g, b) {
@@ -2204,10 +2230,10 @@ let colourThumbs = null
 
 // a sheet of every colourway, each a small upright copy of the full view
 function drawColourTest() {
-  background(255)
+  background(20)
   let f = frameLayout()
   let cols_ = 4
-  let rows_ = 2
+  let rows_ = 3
   let gap = pageW * 0.02
   let labelH = 18
   let cellW = (pageW - gap * (cols_ + 1)) / cols_
@@ -2241,19 +2267,19 @@ function drawColourTest() {
     let base = g.get()
     g.remove()
     // ...recoloured into each colourway
-    colourThumbs = colourways.map((cw) => recolour(base, cw))
+    colourThumbs = darkColourways.map((cw) => recolour(base, cw))
   }
 
   textFont(boxFont)
   textAlign(LEFT, TOP)
   textSize(12)
   noStroke()
-  for (let i = 0; i < colourways.length; i++) {
+  for (let i = 0; i < darkColourways.length; i++) {
     let x = gap + (i % cols_) * (cellW + gap) + (cellW - tw) / 2
     let y = gap + floor(i / cols_) * (cellH + labelH + gap)
     image(colourThumbs[i], x, y, tw, th)
-    fill(0)
-    text((i === 0 ? 'Base (current)' : i + '. ' + colourways[i].name), x, y + th + 4)
+    fill(230)
+    text(i + 1 + '. ' + darkColourways[i].name, x, y + th + 4)
   }
 }
 
