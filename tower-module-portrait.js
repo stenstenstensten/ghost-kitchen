@@ -50,6 +50,11 @@ let pageW, pageH // page (window) size — see layoutPage()
 let artLW, artLH // the landscape canvas the artwork is generated on
 let gridMargin // space kept around the 12-cell grid in the full view
 
+// TEMPORARY — custom-letter test: a pangram laid over the full view, each
+// letter built from the sketch's chamfered-rectangle module. false = off
+let showFontTest = true
+let fontTestLines = ['THE QUICK', 'BLACK FOX', 'JUMPS OVER', 'THE LAZY', 'GOOSE']
+
 // EXPERIMENT — one dedicated 3-colour palette per razor object (index 0-11,
 // matching objects 1-12), white stays the shared alternating background for
 // all of them. Hand-picked hues spread around the wheel; each a dark/mid/
@@ -411,6 +416,7 @@ function renderView() {
   }
 
   if (recipe) drawTextBox(f)
+  if (showFontTest && focusIndex === 0) drawFontTest(f)
 }
 
 // draws a crop of the landscape snapshot into the portrait art area,
@@ -1605,4 +1611,113 @@ function findOpenSpot(
     }
   }
   return null
+}
+
+// ============================================================================
+// CUSTOM LETTERS (test) — a 5x7 dot alphabet where every dot is drawn as the
+// sketch's own chamfered-rectangle module (see getChamferedRectPoints())
+// ============================================================================
+
+// 7 rows of 5 dots per letter, 1 = dot
+let pixelFont = {
+  A: ['01110', '10001', '10001', '11111', '10001', '10001', '10001'],
+  B: ['11110', '10001', '10001', '11110', '10001', '10001', '11110'],
+  C: ['01110', '10001', '10000', '10000', '10000', '10001', '01110'],
+  D: ['11110', '10001', '10001', '10001', '10001', '10001', '11110'],
+  E: ['11111', '10000', '10000', '11110', '10000', '10000', '11111'],
+  F: ['11111', '10000', '10000', '11110', '10000', '10000', '10000'],
+  G: ['01110', '10001', '10000', '10111', '10001', '10001', '01111'],
+  H: ['10001', '10001', '10001', '11111', '10001', '10001', '10001'],
+  I: ['01110', '00100', '00100', '00100', '00100', '00100', '01110'],
+  J: ['00111', '00010', '00010', '00010', '00010', '10010', '01100'],
+  K: ['10001', '10010', '10100', '11000', '10100', '10010', '10001'],
+  L: ['10000', '10000', '10000', '10000', '10000', '10000', '11111'],
+  M: ['10001', '11011', '10101', '10101', '10001', '10001', '10001'],
+  N: ['10001', '10001', '11001', '10101', '10011', '10001', '10001'],
+  O: ['01110', '10001', '10001', '10001', '10001', '10001', '01110'],
+  P: ['11110', '10001', '10001', '11110', '10000', '10000', '10000'],
+  Q: ['01110', '10001', '10001', '10001', '10101', '10010', '01101'],
+  R: ['11110', '10001', '10001', '11110', '10100', '10010', '10001'],
+  S: ['01111', '10000', '10000', '01110', '00001', '00001', '11110'],
+  T: ['11111', '00100', '00100', '00100', '00100', '00100', '00100'],
+  U: ['10001', '10001', '10001', '10001', '10001', '10001', '01110'],
+  V: ['10001', '10001', '10001', '10001', '10001', '01010', '00100'],
+  W: ['10001', '10001', '10001', '10101', '10101', '10101', '01010'],
+  X: ['10001', '10001', '01010', '00100', '01010', '10001', '10001'],
+  Y: ['10001', '10001', '01010', '00100', '00100', '00100', '00100'],
+  Z: ['11111', '00001', '00010', '00100', '01000', '10000', '11111'],
+}
+
+// steady pseudo-random number 0-1 from a seed number, so each dot keeps the
+// same chamfer and shade every time the view redraws
+function hash01(n) {
+  let x = Math.sin(n * 12.9898) * 43758.5453
+  return x - Math.floor(x)
+}
+
+// one letter in a cell at (x, y), cell size w x h: a 5x7 dot grid with half
+// a dot of margin round the sides and a dot top and bottom
+function drawPixelLetter(ch, x, y, w, h, seed) {
+  let glyph = pixelFont[ch]
+  if (!glyph) return
+  let dw = w / 6
+  let dh = h / 9
+  for (let r = 0; r < 7; r++) {
+    for (let c = 0; c < 5; c++) {
+      if (glyph[r][c] !== '1') continue
+      let n = seed * 100 + r * 5 + c
+      let col = color(
+        hue(seedColour),
+        constrain(saturation(seedColour) + (hash01(n) - 0.5) * 30, 0, 100),
+        constrain(brightness(seedColour) + (hash01(n + 7) - 0.5) * 30, 0, 100),
+      )
+      drawChamferedRect(
+        x + dw * (c + 1),
+        y + dh * (r + 1.5),
+        dw * 0.94,
+        dh * 0.94,
+        col,
+        floor(hash01(n + 3) * 4),
+        0.25 + hash01(n + 5) * 0.3,
+      )
+    }
+  }
+}
+
+// the test layer: a white panel over the art area with the pangram set in
+// a grid of fine-ruled letter cells, one letter per cell
+function drawFontTest(f) {
+  noStroke()
+  fill(0, 0, 100, 0.88)
+  rectMode(CORNER)
+  rect(f.artX, f.artY, f.artW, f.artH)
+
+  let maxChars = max(fontTestLines.map((l) => l.length))
+  let cellW = (f.artW * 0.9) / maxChars
+  let cellH = (cellW * 9) / 6
+  let totalH = cellH * fontTestLines.length
+  if (totalH > f.artH * 0.9) {
+    let k = (f.artH * 0.9) / totalH
+    cellW *= k
+    cellH *= k
+    totalH *= k
+  }
+  let top = f.artY + (f.artH - totalH) / 2
+
+  for (let i = 0; i < fontTestLines.length; i++) {
+    let line_ = fontTestLines[i]
+    let left = f.artX + (f.artW - cellW * maxChars) / 2
+    let y = top + i * cellH
+    for (let c = 0; c < maxChars; c++) {
+      let x = left + c * cellW
+      noFill()
+      stroke(textBlue)
+      strokeWeight(gridLineWeight)
+      rect(x, y, cellW, cellH)
+      noStroke()
+      let ch = line_[c]
+      if (ch && ch !== ' ') drawPixelLetter(ch, x, y, cellW, cellH, i * 20 + c)
+    }
+  }
+  rectMode(CENTER)
 }
