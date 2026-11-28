@@ -59,6 +59,7 @@ let cartoonTest = 'lemon' // TEMPORARY: cartoon shown at every zoom; null = off
 // inside it). Press P to cycle through them while viewing
 let cartoonPlacements = ['above', 'below', 'centre']
 let cartoonPlacement = 'above'
+let cartoonCycle = true // TEMPORARY: step 1 above, 2 below, 3 centre, repeating
 let fontTestLines = ['THE QUICK', 'BROWN FOX', 'JUMPS OVER', 'THE LAZY', 'GOOSE']
 
 // EXPERIMENT — one dedicated 3-colour palette per razor object (index 0-11,
@@ -427,12 +428,17 @@ function renderView() {
       let scale = f.artH / cropW
       let baubleW = obj.h * scale // on screen (the view is turned 90 degrees)
       let baubleH = obj.w * scale
-      if (cartoonPlacement === 'centre') {
+      // TEMPORARY: each step uses the next placement in turn (step 1 above,
+      // 2 below, 3 centre, 4 above...) so clicking through shows all three
+      let placement = cartoonCycle
+        ? cartoonPlacements[(focusIndex - 1) % cartoonPlacements.length]
+        : cartoonPlacement
+      if (placement === 'centre') {
         drawCartoon(cartoonTest, p.x, p.y, baubleW * 0.55)
       } else {
         let size = baubleW * 0.8
         let offset = baubleH / 2 + size * 0.5
-        let dir = cartoonPlacement === 'above' ? -1 : 1
+        let dir = placement === 'above' ? -1 : 1
         drawCartoon(cartoonTest, p.x, p.y + dir * offset, size)
       }
     }
@@ -682,6 +688,7 @@ function mouseClicked() {
 
 function keyPressed() {
   if (key === 'p' || key === 'P') {
+    cartoonCycle = false
     let i = cartoonPlacements.indexOf(cartoonPlacement)
     cartoonPlacement = cartoonPlacements[(i + 1) % cartoonPlacements.length]
     renderView()
