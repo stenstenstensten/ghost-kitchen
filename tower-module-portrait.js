@@ -54,6 +54,7 @@ let gridMargin // space kept around the 12-cell grid in the full view
 // letter built from the sketch's chamfered-rectangle module. false = off
 let showFontTest = false
 let pixelText = true // text box (title and steps) in the custom dot alphabet
+let cartoonTest = 'lemon' // TEMPORARY: cartoon shown at every zoom; null = off
 let fontTestLines = ['THE QUICK', 'BROWN FOX', 'JUMPS OVER', 'THE LAZY', 'GOOSE']
 
 // EXPERIMENT — one dedicated 3-colour palette per razor object (index 0-11,
@@ -414,10 +415,29 @@ function renderView() {
     drawingContext.imageSmoothingEnabled = !crispZoom
     drawRotated(cropX, cropY, cropW, cropH, f)
     drawingContext.imageSmoothingEnabled = true
+
+    // the step's little cartoon, sat over its bauble (TEMPORARY: the same
+    // test cartoon at every step until steps name their own)
+    if (cartoonTest) {
+      let p = rotatedPoint(obj.x, obj.y, cropX, cropY, cropW, cropH, f)
+      let scale = f.artH / cropW
+      drawCartoon(cartoonTest, p.x, p.y, max(obj.w, obj.h) * scale * 1.1)
+    }
   }
 
   if (recipe) drawTextBox(f)
   if (showFontTest && focusIndex === 0) drawFontTest(f)
+}
+
+// where a point in the landscape snapshot lands on screen, for a given
+// crop — the same mapping drawRotated() applies to the image
+function rotatedPoint(px, py, sx, sy, sw, sh, f) {
+  let u = (px - sx) / sw
+  let v = (py - sy) / sh
+  return {
+    x: f.artX + f.artW - v * f.artW,
+    y: f.artY + u * f.artH,
+  }
 }
 
 // draws a crop of the landscape snapshot into the portrait art area,
@@ -1750,4 +1770,73 @@ function drawFontTest(f) {
     }
   }
   rectMode(CENTER)
+}
+
+// ============================================================================
+// CARTOONS — small symmetric pictures of each step's ingredient or tool,
+// built (like the reference book's circle drawings) from one base unit: a
+// pixelated circle/oval made of square cells, all on one shared cell size so
+// every part of a cartoon lines up on the same chunky grid
+// ============================================================================
+
+// a stepped oval, centre (cx, cy), roughly w x h: every cell of size px
+// whose centre falls inside the oval is filled. Snapped to the px grid
+// (relative to the cartoon's own origin) so parts line up.
+function pixelOval(cx, cy, w, h, px, col) {
+  let nx = max(1, round(w / px))
+  let ny = max(1, round(h / px))
+  let x0 = round(cx / px - nx / 2) * px
+  let y0 = round(cy / px - ny / 2) * px
+  noStroke()
+  fill(col)
+  rectMode(CORNER)
+  for (let j = 0; j < ny; j++) {
+    for (let i = 0; i < nx; i++) {
+      let u = (i + 0.5) / nx - 0.5
+      let v = (j + 0.5) / ny - 0.5
+      if (u * u + v * v <= 0.25) rect(x0 + i * px, y0 + j * px, px + 0.5, px + 0.5)
+    }
+  }
+  rectMode(CENTER)
+}
+
+// draws a named cartoon centred at (x, y), about s across
+function drawCartoon(name, x, y, s) {
+  let fn = cartoons[name]
+  if (!fn) return
+  push()
+  translate(x, y)
+  fn(s, s / 14) // part sizes in s, all on a grid of s/14 cells
+  pop()
+}
+
+let cartoons = {
+  // lemon: a wide oval body with a nub at each end, two leaves on top, a
+  // highlight and a little face — mirrored left/right like the reference
+  lemon(s, px) {
+    let yellow = color(52, 85, 98)
+    let darkYellow = color(46, 90, 86)
+    let pale = color(56, 30, 100)
+    let green = color(110, 60, 55)
+    let ink = color(240, 60, 18)
+
+    // leaves and stalk first, so the body overlaps their base
+    pixelOval(-0.2 * s, -0.42 * s, 0.26 * s, 0.14 * s, px, green)
+    pixelOval(0.2 * s, -0.42 * s, 0.26 * s, 0.14 * s, px, green)
+    pixelOval(0, -0.36 * s, 0.08 * s, 0.16 * s, px, color(30, 60, 40))
+
+    // body + end nubs
+    pixelOval(-0.5 * s, 0, 0.22 * s, 0.22 * s, px, darkYellow)
+    pixelOval(0.5 * s, 0, 0.22 * s, 0.22 * s, px, darkYellow)
+    pixelOval(0, 0, 0.92 * s, 0.66 * s, px, yellow)
+
+    // highlight
+    pixelOval(-0.22 * s, -0.16 * s, 0.22 * s, 0.1 * s, px, pale)
+
+    // face: two eyes and a smile
+    pixelOval(-0.14 * s, 0, 0.08 * s, 0.14 * s, px, ink)
+    pixelOval(0.14 * s, 0, 0.08 * s, 0.14 * s, px, ink)
+    pixelOval(0, 0.16 * s, 0.22 * s, 0.08 * s, px, ink)
+    pixelOval(0, 0.12 * s, 0.14 * s, 0.08 * s, px, yellow) // cuts the top off the smile
+  },
 }
