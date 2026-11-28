@@ -53,7 +53,7 @@ let gridMargin // space kept around the 12-cell grid in the full view
 // TEMPORARY — custom-letter test: a pangram laid over the full view, each
 // letter built from the sketch's chamfered-rectangle module. false = off
 let showFontTest = false
-let pixelTitle = true // recipe title (full view) in the custom dot alphabet
+let pixelText = true // text box (title and steps) in the custom dot alphabet
 let fontTestLines = ['THE QUICK', 'BROWN FOX', 'JUMPS OVER', 'THE LAZY', 'GOOSE']
 
 // EXPERIMENT — one dedicated 3-colour palette per razor object (index 0-11,
@@ -522,8 +522,8 @@ function drawTextBox(f) {
   textAlign(LEFT, BASELINE)
   fill(boxText)
   let textSoft = f.b * 0.04 // much smaller nudge than the panel, so it stays readable
-  // full view: the title in the custom dot alphabet (see drawPixelLetter())
-  let pixel = textGrid && isTitle && pixelTitle
+  // title and steps in the custom dot alphabet (see drawPixelLetter())
+  let pixel = textGrid && pixelText
   let capW
   if (pixel) {
     let capH = innerH - capMargin * 2
