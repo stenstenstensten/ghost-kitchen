@@ -1,6 +1,7 @@
 // PORTRAIT VERSION of tower-module.js. The artwork is generated exactly as
 // in the landscape sketch (4x3 grid, same ovens), then rotated 90 degrees
-// clockwise for display, so the cross form reads: a vertical bar of 4 cells
+// clockwise for display. It's generated at the window's size (turned on its
+// side), so it stays responsive to any screen shape, so the cross form reads: a vertical bar of 4 cells
 // with the arms on the second row. The airmail border is gone; just a plain
 // white margin, the artwork and the text box.
 //
@@ -44,10 +45,8 @@ let showRazorAndOutlines = true
 // (outlined when they land on white) plus a second, unlined batch of 5.
 let razorObjects = []
 let artSnapshot = null
-let artBounds // non-white extent of artSnapshot — see findContentBounds()
 let crispZoom = true // false = the old soft, blurry zoom
-let pageAspect = 0.72 // portrait page, width:height
-let pageW, pageH // portrait page size — see layoutPage()
+let pageW, pageH // page (window) size — see layoutPage()
 let artLW, artLH // the landscape canvas the artwork is generated on
 
 // EXPERIMENT — one dedicated 3-colour palette per razor object (index 0-11,
@@ -169,21 +168,17 @@ function draw() {
   // mouseClicked()/renderView()) can pan/scale it without ever re-running
   // the (expensive) generative drawing
   artSnapshot = get()
-  artBounds = findContentBounds()
 
   resizeCanvas(round(pageW), round(pageH), true)
   focusIndex = 0
   renderView()
 }
 
-// portrait page that fits the window, at a fixed width:height
+// the page is the whole window, whatever its shape — the artwork is
+// generated to fit it, so it always presents upright as a cross
 function layoutPage() {
+  pageW = windowWidth
   pageH = windowHeight
-  pageW = pageH * pageAspect
-  if (pageW > windowWidth) {
-    pageW = windowWidth
-    pageH = pageW / pageAspect
-  }
 }
 
 // the original sketch's draw(): the whole generative artwork
@@ -370,17 +365,10 @@ function renderView() {
   let aspect = f.artH / f.artW
 
   if (focusIndex === 0) {
-    // the whole drawn content (its blank margins trimmed off, plus a little
-    // breathing room), scaled to fit inside the art area without stretching
-    // or cutting anything off — the crop grows on whichever axis is short
-    let ab = artBounds
-    let cropW = ab.w * 1.04
-    let cropH = ab.h * 1.04
-    if (cropW / cropH > aspect) cropH = cropW / aspect
-    else cropW = cropH * aspect
-    let cropX = ab.x + (ab.w - cropW) / 2
-    let cropY = ab.y + (ab.h - cropH) / 2
-    drawRotated(cropX, cropY, cropW, cropH, f)
+    // the artwork was generated at exactly the art area's (turned) size, so
+    // it's shown whole: the grid's own outer rows and columns keep the 12
+    // cells inboard of the edges and the text box
+    drawRotated(0, 0, artLW, artLH, f)
   } else {
     let obj = razorObjects[focusIndex - 1]
     if (!obj) return
@@ -420,30 +408,7 @@ function drawRotated(sx, sy, sw, sh, f) {
   pop()
 }
 
-// bounding box of everything non-white in the finished artwork, so the
-// full view can trim the drawing's blank margins before fitting it
-function findContentBounds() {
-  loadPixels()
-  let minX = width,
-    minY = height,
-    maxX = 0,
-    maxY = 0
-  for (let y = 0; y < height; y += 3) {
-    for (let x = 0; x < width; x += 3) {
-      if (isSolidPixel(x, y, 240)) {
-        minX = min(minX, x)
-        maxX = max(maxX, x)
-        minY = min(minY, y)
-        maxY = max(maxY, y)
-      }
-    }
-  }
-  if (maxX <= minX) return { x: 0, y: 0, w: width, h: height }
-  return { x: minX, y: minY, w: maxX - minX, h: maxY - minY }
-}
-
-// frame geometry shared by renderView() and the text box, on the portrait
-// page: a plain white margin, the text box along the bottom, and the art
+// frame geometry shared by renderView() and the text box, on the page: a plain white margin, the text box along the bottom, and the art
 // area above it. Uses the page size (not width/height), since the canvas is
 // temporarily landscape while the artwork is generated.
 function frameLayout() {
