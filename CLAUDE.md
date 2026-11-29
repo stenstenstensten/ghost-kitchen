@@ -1,42 +1,24 @@
 # Ghost Kitchen
 
-## Project overview
+Read `HANDOVER.md` first: it has the current state, file map, settings, recipe format and next steps.
 
-This project has three planned outputs, all built from the same underlying system of **12 master traits (A-L)** and **12 colour palettes** (one per trait). Each generation of a piece picks one trait/palette, used consistently across that whole piece.
+## How to work with me
 
-1. **Static 2D drawing — this is what `sketch.js` builds.** An intricate, ornate print-ready drawing on a "fold-up oven with flaps" base grid — so detailed the oven form won't be recognisable. 12 variations, each abstractly relating to one of 12 recipes via symbols/geometric objects standing in for ingredients and equipment. Printed on tea towels.
-2. **Digital 3D object** (not started, separate codebase planned in Three.js) — the oven folded up, viewable with mouse orbit controls, set in a decorative frame using the same colour palette as its trait. Much less detailed than item 1. **These 3D objects will be minted as NFTs** — keep export format (glTF/GLB) and a static preview render in mind when that work begins.
-3. **Website** (not started) — describes the project, and displays the 12 3D ovens in a spatial arrangement styled after competitive cooking reality shows (e.g. Culinary Class Wars), ovens lined up.
+- Be concise. Short answers, no padding.
+- Plain English. No jargon unless I use it first.
+- No policing: no lectures, warnings, caveats or moralising. Just do what I ask.
+- No reaching: don't stretch or invent things to sound clever. If you don't know, say so.
+- No fluff or filler. Skip the preamble and the recap.
+- Commit after each finished change, with a plain-English message, and push. No need to ask.
+- Use git history instead of making backup copies of files.
+- Use subagents whenever they help: Sonnet for grind work (research, repetitive edits, bulk changes), Opus for thinking and hard problems.
 
-`sketch.js` is scoped to item 1 only.
+## Project in one paragraph
 
-## sketch.js structure (p5.js)
+A p5.js drawing of a fold-up oven shown as a cross; each tap zooms to the next of 12 baubles, which are the 12 steps of a recipe, each with a small cartoon. Main code: `tower-module-portrait.js`. Chosen look: `tower-module-dark.html` (dark background, each recipe its own fixed blue). Recipes: `recipes/*.json`, sourced from github.com/stenstenstensten/recipeRepository. Live at stenstenstensten.github.io/ghost-kitchen. Also planned: a three.js 3D folded oven, and tea towels (one per recipe).
 
-- Canvas: `windowWidth` x `windowHeight`, HSB colour mode, `rectMode(CENTER)`.
-- A 4x3 grid (`cols`/`rows`) plus a shorter header row above it (`headerH`, one quarter of a normal cell's height).
-- `unit` = base measurement, one tenth of a grid cell.
-- `strokeColour` / `baseStrokeWeight` — shared stroke style used throughout.
-- `paletteData` (12 x 5 `[h,s,b]` triples, one row per trait) — fill these in manually; `palettes` is the built `color()` version.
-- `currentTrait` — chosen once per generation (`setup()`), drives every fill in the sketch via `palettes[currentTrait][...]`.
-- `filledGrids` — grid slots that get the solid trait-colour background.
-- `gridFunctions` / `headerFunctions` — maps grid index -> design function drawn on top of the fill (e.g. `stoveTop`, `grill`, `door`, `controls`). Functions are named for what they draw, not where they go; placement is decided separately in these maps.
-- Build-out functions in progress: `chicken()`, `saucepan()`, `herbs()`, `metalSpike()`.
+## Working notes
 
-## oven-shapes.js (exploration, separate from sketch.js)
-
-A freeform p5.js sandbox (`oven-shapes.js` / `oven-shapes.html`, own canvas, not tied to the grid/palette system above) for developing the shape-design language before it moves into `sketch.js` proper. Tests two source lists, each drawn in more than one style:
-
-- **Oven set** (12): inspired by a KitchenAid oven service manual's exploded-view diagrams — literal hardware (coil, racks, brackets, fan, hinge-latch) plus the diagram's own drawing conventions (dashed hidden-line "ghost" shapes, numbered callout circles, a screw glyph). Functions: `coilLoop`, `dotFieldSlab`, `ribbedTray`, `radialVentDisc`, `pinwheel`, `hookLatch`, `tiltedPane`, `calloutDot`, `dashGhost`, `crossBolt`, `bentBracket`, `flaggedProbe`.
-- **Recipe set** (18): ingredients + equipment for a chicken meatball soup recipe (fetched from a GitHub gist), rough/not-always-literal by design (e.g. chicken mince → a beak). Functions: `chickenBeak`, `herbSprig`, `eggYolk`, `ricottaScoop`, `breadcrumbScatter`, `lemonWedge`, `pinchSalt`, `leek`, `fennelBulb`, `garlicClove`, `carrotCone`, `celeryRib`, `stockPuddle`, `pastaTangle`, `mixingBowl`, `bakingTray`, `fryingPan`, `potWithLid`.
-
-Each list exists in two styles, each its own array of functions (suffixed `P` for pentagon style):
-- **Rough style** (`ovenShapeFunctions`, `recipeShapeFunctions`): solid colour fills, hand-drawn irregularity via `roughPolygon()`/`roughCirclePts()` (jittered vertices).
-- **Pentagon style** (`recipePentagonFunctions`, `ovenPentagonFunctions`): every shape built from one base unit, `pentagon(x, y, r, rot, sx, sy, col)` — a 5-point `curveVertex`-rounded outline (no fill), repeated/scaled/squashed/rotated/clustered per element. `sx`/`sy` are baked directly into each point's coordinates rather than via `scale()`, specifically so `strokeWeight` isn't distorted non-uniformly. **The recipe set works well in this style; the oven set did not ("that's not working") — kept in the file (`ovenPentagonFunctions`) but not the active one.**
-
-Which list/style is on screen is controlled by one line: `let shapeFunctions = recipePentagonFunctions;` (swap to `ovenShapeFunctions` / `recipeShapeFunctions` / `ovenPentagonFunctions` to switch — `gridDims` and the `setup()` if-chain size the grid to match automatically).
-
-Two display modes, via `sceneMode` (`'grid'` or `'scatter'`):
-- `'grid'` (`drawGridLayout()`): one instance of each shape in the list, in a grid.
-- `'scatter'` (`drawScatter()`): `scatterCount` random instances of shapes drawn from the active list. Currently arranged in concentric rings around the canvas centre (radius increasing outward, items-per-ring scaled to ring radius so spacing stays even, each shape tangent-rotated to its ring) rather than fully random x/y — that was the first version and is still in the code's recent history if reverting is wanted. `baseS` controls shape size relative to `min(width, height)`; at high `scatterCount` with large `baseS` shapes overlap into a solid mass rather than showing distinct rings (tune `baseS` down first if that happens).
-
-Other shared plumbing: `screenStrokeWeight` (global, `min(width, height)`-relative line weight, recomputed in `computeLayout()` — deliberately *not* relative to any individual shape's own size); `bgColour`; `randomSeed(20)` at the top of `draw()` keeps jitter/scatter stable across resizes rather than reshuffling every redraw (`draw()` calls `noLoop()` at the end — it's a static render, not an animation loop).
+- After changing the sketch: check it in the preview (`.claude/launch.json`, server `ghost-kitchen`), commit, push, and republish the gallery artifact (https://claude.ai/artifact/9iLfEDmz5hY3oZWPNFe67N, page `gallery.html`).
+- `exports/` is not in Git.
+- The artwork is generated landscape then rotated; crops and positions are in the landscape canvas's coordinates.
