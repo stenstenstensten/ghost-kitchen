@@ -32,6 +32,7 @@ export const colourways = [
 const S = 1 // face size (one grid cell, made square)
 const panelThick = 0.02 // the face plate
 const levelThick = 0.014 // each level of a module stands this far proud of the one below
+const holeInset = 0.15 // width of the face frame around the open centre (the shallowest edge modules)
 
 // ---------- small helpers ----------
 function seeded(seed) {
@@ -135,7 +136,13 @@ function makeFaceShapes(cell, rand) {
     tower(ax + (h / 2) * Math.sin(rot), ay - (h / 2) * Math.cos(rot), w, h, rot)
   }
 
-  if (cell === 2) {
+  if (cell === 'flap-top' || cell === 'flap-bottom') {
+    // a flap: the sketch's tab module (drawModuleTabs()), its base edge on
+    // the hinge (y = 0), growing outward beyond the face
+    const w = S * 0.35, h = S * 0.3
+    if (cell === 'flap-top') tower(0, -h / 2, w, h, 0)
+    else tower(0, h / 2, w, h, Math.PI)
+  } else if (cell === 2) {
     // grid 2: 4 modules facing out from the centre, plus half-size edge modules
     anchored(0, 0, S * 0.35, S * 0.3, 0)
     anchored(0, 0, S * 0.35, S * 0.3, Math.PI)
@@ -150,31 +157,43 @@ function makeFaceShapes(cell, rand) {
 
 // ---------- 3D ----------
 
+// 2D points (x, y down) -> a three.js shape; laid flat (see layFlat) 2D y becomes 3D z
+const toShape = (pts) => new THREE.Shape(pts.map(([x, y]) => new THREE.Vector2(x, -y)))
+function layFlat(mesh, y) {
+  mesh.rotation.x = -Math.PI / 2
+  mesh.position.y = y
+  mesh.castShadow = mesh.receiveShadow = true
+  return mesh
+}
+
 function buildFace(cell, rand, mats) {
   const face = new THREE.Group()
+  const shapes = makeFaceShapes(cell, rand)
+  const isFlap = typeof cell === 'string'
 
-  const panel = new THREE.Mesh(new THREE.BoxGeometry(S, panelThick, S), mats.panel)
-  panel.position.y = -panelThick / 2
-  panel.castShadow = panel.receiveShadow = true
+  // the face plate: a square frame with its centre open, so you can see
+  // into the oven. A flap's plate is just its base shape.
+  let plate
+  if (isFlap) plate = toShape(shapes[0].pts)
+  else {
+    const h = S / 2, i = S / 2 - holeInset
+    plate = toShape([[-h, -h], [h, -h], [h, h], [-h, h]])
+    plate.holes.push(new THREE.Path([[-i, -i], [-i, i], [i, i], [i, -i]].map(([x, y]) => new THREE.Vector2(x, -y))))
+  }
+  const panel = layFlat(new THREE.Mesh(new THREE.ExtrudeGeometry(plate, { depth: panelThick, bevelEnabled: false }), mats.panel), -panelThick)
   face.add(panel)
   face.userData.panel = panel
 
-  for (const sh of makeFaceShapes(cell, rand)) {
-    // 2D (x, y down) -> shape (x, -y), then laid flat so 2D y becomes 3D z
-    const shape = new THREE.Shape(sh.pts.map(([x, y]) => new THREE.Vector2(x, -y)))
-    const geo = new THREE.ExtrudeGeometry(shape, { depth: levelThick, bevelEnabled: false })
+  for (const sh of shapes) {
+    const geo = new THREE.ExtrudeGeometry(toShape(sh.pts), { depth: levelThick, bevelEnabled: false })
     let mat
     if (sh.kind === 'blue') {
       const [m0, m1, m2] = mats.main
       const c = hsbToColour(m0, Math.min(100, Math.max(0, m1 * (1 + sh.shade[0]))), Math.min(100, Math.max(0, m2 * (1 + sh.shade[1]))))
       mat = new THREE.MeshStandardMaterial({ color: c, roughness: 0.7, metalness: 0 })
     } else mat = mats.gap
-    const mesh = new THREE.Mesh(geo, mat)
-    mesh.rotation.x = -Math.PI / 2
     // a hair of extra height per module so overlapping modules never flicker
-    mesh.position.y = sh.level * levelThick + sh.towerIndex * 0.0004
-    mesh.castShadow = mesh.receiveShadow = true
-    face.add(mesh)
+    face.add(layFlat(new THREE.Mesh(geo, mat), sh.level * levelThick + sh.towerIndex * 0.0004))
   }
   return face
 }
@@ -200,10 +219,10 @@ export function createFoldOven(container, options = {}) {
 
   const scene = new THREE.Scene()
   const camera = new THREE.PerspectiveCamera(35, 1, 0.05, 100)
-  camera.position.set(3.6, 3.6, 5.2)
+  camera.position.set(2.6, 2.3, 3.6)
 
   const controls = new OrbitControls(camera, renderer.domElement)
-  controls.target.set(0.25, 0.4, 0)
+  controls.target.set(0, 0.5, 0)
   controls.enableDamping = true
   controls.minDistance = 1.5
   controls.maxDistance = 12
@@ -222,15 +241,17 @@ export function createFoldOven(container, options = {}) {
   const plinthH = 0.25
   const plinthMat = new THREE.MeshStandardMaterial({ roughness: 0.9 })
   // wide enough for the flat cross (4 x 3 faces), which reaches further right
-  const plinth = new THREE.Mesh(new THREE.BoxGeometry(4.6, plinthH, 3.6), plinthMat)
-  plinth.position.set(0.5, -plinthH / 2, 0)
+  const plinth = new THREE.Mesh(new THREE.BoxGeometry(2.6, plinthH, 2.6), plinthMat)
+  plinth.position.set(0, -plinthH / 2, 0)
   plinth.receiveShadow = true
   scene.add(plinth)
 
   let oven = null
   let pivots = null
-  let fold = options.fold ?? 0
+  let fold = options.fold ?? 1 // shown already folded
   let showPanels = options.panels ?? true
+  let flapAngle = options.flapAngle ?? 0 // degrees: 0 = straight out, + = bent outward, - = tucked in
+  let flapPivots = []
 
   function build() {
     if (oven) {
@@ -263,8 +284,23 @@ export function createFoldOven(container, options = {}) {
     const p10 = hinged(f[10], [0, 0, S / 2], [0, 0, S / 2])
     oven.add(p5_, p7, p2, p10)
     pivots = { p5: p5_, p7, p8, p2, p10 }
+
+    // TEST: flaps, as the sketch's tabs — on grids 5 and 7, one on each of
+    // the edges that run along the cross's arm, sticking out past the cube
+    flapPivots = []
+    for (const cell of [5, 7]) {
+      for (const side of ['top', 'bottom']) {
+        const flap = buildFace('flap-' + side, rand, mats)
+        const pivot = hinged(flap, [0, 0, side === 'top' ? -S / 2 : S / 2], [0, 0, 0])
+        pivot.userData.side = side
+        f[cell].add(pivot)
+        flapPivots.push(pivot)
+      }
+    }
+
     scene.add(oven)
     setPanels(showPanels)
+    setFlapAngle(flapAngle)
     setFold(fold)
   }
 
@@ -289,16 +325,13 @@ export function createFoldOven(container, options = {}) {
     })
   }
 
-  // tap/click (not drag) to fold or unfold
-  let target = null
-  let downAt = null
-  renderer.domElement.addEventListener('pointerdown', (e) => (downAt = [e.clientX, e.clientY]))
-  renderer.domElement.addEventListener('pointerup', (e) => {
-    if (downAt && Math.hypot(e.clientX - downAt[0], e.clientY - downAt[1]) < 5) {
-      target = fold < 0.5 ? 1 : 0
-    }
-    downAt = null
-  })
+  function setFlapAngle(deg) {
+    flapAngle = deg
+    const a = (deg * Math.PI) / 180
+    for (const p of flapPivots) p.rotation.x = p.userData.side === 'top' ? a : -a
+  }
+
+  let target = null // animateTo() still works if the combined page wants to unfold it
 
   function resize() {
     const w = container.clientWidth, h = container.clientHeight
@@ -337,6 +370,7 @@ export function createFoldOven(container, options = {}) {
       listeners.push(fn)
     },
     setPanels,
+    setFlapAngle,
     setColourway(cw) {
       colourway = cw
       build()
