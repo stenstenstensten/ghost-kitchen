@@ -25,7 +25,7 @@
   <div id="oven"></div>
   <div id="controls">
     <span>Flaps</span>
-    <input id="flaps" type="range" min="-90" max="90" step="1" value="0">
+    <input id="flaps" type="range" min="-90" max="90" step="1" value="-90">
     <select id="colour"></select>
     <label><input id="panels" type="checkbox" checked> Panels</label>
     <button id="seed">New oven</button>
@@ -45,7 +45,7 @@
 
     const oven = createFoldOven(document.getElementById('oven'), { colourway })
 
-    // flap angle: 0 = straight out, right = bent outward, left = tucked in
+    // flap angle: far left = folded in (default), middle = straight out, right = bent outward
     const flaps = document.getElementById('flaps')
     flaps.addEventListener('input', () => oven.setFlapAngle(+flaps.value))
 

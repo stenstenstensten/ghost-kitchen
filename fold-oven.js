@@ -237,20 +237,12 @@ export function createFoldOven(container, options = {}) {
   sun.shadow.bias = -0.0005
   scene.add(sun)
 
-  // plinth
-  const plinthH = 0.25
-  const plinthMat = new THREE.MeshStandardMaterial({ roughness: 0.9 })
-  // wide enough for the flat cross (4 x 3 faces), which reaches further right
-  const plinth = new THREE.Mesh(new THREE.BoxGeometry(2.6, plinthH, 2.6), plinthMat)
-  plinth.position.set(0, -plinthH / 2, 0)
-  plinth.receiveShadow = true
-  scene.add(plinth)
 
   let oven = null
   let pivots = null
   let fold = options.fold ?? 1 // shown already folded
   let showPanels = options.panels ?? true
-  let flapAngle = options.flapAngle ?? 0 // degrees: 0 = straight out, + = bent outward, - = tucked in
+  let flapAngle = options.flapAngle ?? -90 // degrees: -90 = folded in (default), 0 = straight out, + = bent outward
   let flapPivots = []
 
   function build() {
@@ -258,12 +250,11 @@ export function createFoldOven(container, options = {}) {
       scene.remove(oven)
       oven.traverse((o) => {
         if (o.geometry) o.geometry.dispose()
-        if (o.material && o.material !== plinthMat) o.material.dispose()
+        if (o.material) o.material.dispose()
       })
     }
     const bg = colourway.bg
     scene.background = hsbToColour(bg[0], bg[1], bg[2] * 0.7)
-    plinthMat.color = hsbToColour(bg[0], bg[1], Math.min(100, bg[2] * 2.2))
     const mats = {
       main: colourway.main,
       panel: new THREE.MeshStandardMaterial({ color: hsbToColour(bg[0], bg[1], bg[2] * 1.6), roughness: 0.85 }),
