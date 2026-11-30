@@ -1,0 +1,352 @@
+// 3D fold-up oven. The cross from the sketch is a cube net: the middle row
+// (grids 5, 6, 7, 8) plus grid 2 above and grid 10 below grid 6. Each of
+// those six cells becomes a square face carrying the same chamfered blue
+// modules as the 2D sketch (same rules as drawEdgeTower() / renderTower()
+// in tower-module-portrait.js), raised as thin slabs. The faces are hinged
+// and fold down around grid 6, which ends up as the lid, so the artwork
+// sits on the outside of the cube.
+//
+// Written as a module with one function, createFoldOven(), so the combined
+// page (drawing + 3D oven + interface) can drop it into any element.
+
+import * as THREE from 'three'
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
+
+// the same 12 blues as darkColourways in tower-module-portrait.js
+export const colourways = [
+  { name: 'Electric blue', main: [222, 80, 95], bg: [225, 35, 8] },
+  { name: 'Cobalt', main: [215, 85, 80], bg: [215, 40, 7] },
+  { name: 'Cerulean', main: [200, 75, 90], bg: [205, 40, 8] },
+  { name: 'Steel blue', main: [210, 40, 80], bg: [215, 20, 9] },
+  { name: 'Ultramarine', main: [230, 85, 85], bg: [232, 40, 7] },
+  { name: 'Azure', main: [208, 70, 98], bg: [210, 35, 8] },
+  { name: 'Sky', main: [198, 55, 95], bg: [205, 30, 9] },
+  { name: 'Prussian', main: [205, 80, 60], bg: [205, 45, 6] },
+  { name: 'Royal', main: [225, 75, 75], bg: [228, 35, 7] },
+  { name: 'Cornflower', main: [220, 50, 92], bg: [222, 25, 9] },
+  { name: 'Denim', main: [212, 55, 68], bg: [214, 30, 8] },
+  { name: 'Ice blue', main: [195, 35, 98], bg: [200, 25, 8] },
+]
+
+// ---------- settings ----------
+const S = 1 // face size (one grid cell, made square)
+const panelThick = 0.02 // the face plate
+const levelThick = 0.014 // each level of a module stands this far proud of the one below
+
+// ---------- small helpers ----------
+function seeded(seed) {
+  // mulberry32: same seed, same oven
+  let a = seed >>> 0
+  return () => {
+    a = (a + 0x6d2b79f5) >>> 0
+    let t = a
+    t = Math.imul(t ^ (t >>> 15), t | 1)
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61)
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296
+  }
+}
+
+function hsbToColour(h, s, v) {
+  s /= 100
+  v /= 100
+  const c = v * s
+  const x = c * (1 - Math.abs(((h / 60) % 2) - 1))
+  const m = v - c
+  const [r, g, b] =
+    h < 60 ? [c, x, 0] : h < 120 ? [x, c, 0] : h < 180 ? [0, c, x] : h < 240 ? [0, x, c] : h < 300 ? [x, 0, c] : [c, 0, x]
+  return new THREE.Color().setRGB(r + m, g + m, b + m, THREE.SRGBColorSpace)
+}
+
+// ---------- the 2D modules (ported from tower-module-portrait.js) ----------
+// Every shape comes out as { pts: [[x, y], ...] in the cell's own 2D coords
+// (centre 0,0, y down), level, kind: 'blue' | 'gap', shade }.
+
+function makeFaceShapes(cell, rand) {
+  const R = (a, b) => a + rand() * (b - a)
+  const shapes = []
+  let towerIndex = 0
+
+  // the 4 or 5 corners of a rectangle with one corner cut off
+  function chamferedPts(w, h, corner, frac) {
+    const hw = w / 2, hh = h / 2, c = frac * Math.min(w, h)
+    const corners = [[-hw, -hh], [hw, -hh], [hw, hh], [-hw, hh]]
+    const pts = []
+    for (let i = 0; i < 4; i++) {
+      const [x, y] = corners[i]
+      if (i === corner) {
+        const prev = corners[(i + 3) % 4], next = corners[(i + 1) % 4]
+        pts.push([x + Math.sign(prev[0] - x) * c, y + Math.sign(prev[1] - y) * c])
+        pts.push([x + Math.sign(next[0] - x) * c, y + Math.sign(next[1] - y) * c])
+      } else pts.push([x, y])
+    }
+    return pts
+  }
+
+  // one module: 4 chamfered rectangles, blue / gap / blue / gap, each
+  // centred on the top edge of the one below, plus a gap-coloured one on
+  // the base's right edge — as renderTower()
+  function tower(baseCx, baseCy, w, h, rot) {
+    const cos = Math.cos(rot), sin = Math.sin(rot)
+    const place = (pts, ox, oy) =>
+      pts.map(([x, y]) => {
+        const lx = x + ox, ly = y + oy
+        return [baseCx + lx * cos - ly * sin, baseCy + lx * sin + ly * cos]
+      })
+    const towerShade = [R(-0.1, 0.1), R(-0.1, 0.1)]
+    let cy = 0, cw = w, ch = h
+    for (let level = 0; level < 4; level++) {
+      const pts = chamferedPts(cw, ch, Math.floor(rand() * 4), R(0.1, 0.6))
+      const blue = level % 2 === 0
+      const shade = level === 0 ? towerShade : [towerShade[0] + R(-0.2, 0.2), towerShade[1] + R(-0.2, 0.2)]
+      shapes.push({ pts: place(pts, 0, cy), level, kind: blue ? 'blue' : 'gap', shade, towerIndex })
+      if (level < 3) {
+        cy -= ch / 2
+        cw = w * R(0.1, 0.6)
+        ch = h * R(0.1, 0.6)
+      }
+    }
+    const extra = chamferedPts(w * R(0.1, 0.6), h * R(0.1, 0.6), Math.floor(rand() * 4), R(0.1, 0.6))
+    shapes.push({ pts: place(extra, w / 2, 0), level: 1, kind: 'gap', shade: [0, 0], towerIndex })
+    towerIndex++
+  }
+
+  // modules along one edge of the cell, growing inward — as drawEdgeTower()
+  function edgeTowers(side, scale = 1) {
+    const sizeLength = S * scale
+    const mode = Math.floor(rand() * 3)
+    let widths
+    if (mode === 0) widths = [R(sizeLength * 0.4, sizeLength)]
+    else if (mode === 1) widths = [sizeLength / 3, sizeLength / 3, sizeLength / 3]
+    else widths = [0, 0, 0].map(() => R(sizeLength / 9, sizeLength / 3))
+    const n = widths.length
+    for (let i = 0; i < n; i++) {
+      const w = widths[i]
+      const h = S * R(0.15, 0.3) * scale
+      const along = n === 1 ? 0 : -S / 2 + (S / n) * (i + 0.5)
+      if (side === 'bottom') tower(along, S / 2 - h / 2, w, h, 0)
+      else if (side === 'top') tower(along, -S / 2 + h / 2, w, h, Math.PI)
+      else if (side === 'left') tower(-S / 2 + h / 2, along, w, h, Math.PI / 2)
+      else tower(S / 2 - h / 2, along, w, h, -Math.PI / 2)
+    }
+  }
+
+  // anchored at a point, facing 'rot' — as drawAnchoredTower()
+  function anchored(ax, ay, w, h, rot) {
+    tower(ax + (h / 2) * Math.sin(rot), ay - (h / 2) * Math.cos(rot), w, h, rot)
+  }
+
+  if (cell === 2) {
+    // grid 2: 4 modules facing out from the centre, plus half-size edge modules
+    anchored(0, 0, S * 0.35, S * 0.3, 0)
+    anchored(0, 0, S * 0.35, S * 0.3, Math.PI)
+    anchored(0, 0, S * 0.35, S * 0.3, -Math.PI / 2)
+    anchored(0, 0, S * 0.35, S * 0.3, Math.PI / 2)
+    for (const side of ['top', 'left', 'right']) edgeTowers(side, 0.5)
+  } else {
+    for (const side of ['top', 'bottom', 'left', 'right']) edgeTowers(side)
+  }
+  return shapes
+}
+
+// ---------- 3D ----------
+
+function buildFace(cell, rand, mats) {
+  const face = new THREE.Group()
+
+  const panel = new THREE.Mesh(new THREE.BoxGeometry(S, panelThick, S), mats.panel)
+  panel.position.y = -panelThick / 2
+  panel.castShadow = panel.receiveShadow = true
+  face.add(panel)
+  face.userData.panel = panel
+
+  for (const sh of makeFaceShapes(cell, rand)) {
+    // 2D (x, y down) -> shape (x, -y), then laid flat so 2D y becomes 3D z
+    const shape = new THREE.Shape(sh.pts.map(([x, y]) => new THREE.Vector2(x, -y)))
+    const geo = new THREE.ExtrudeGeometry(shape, { depth: levelThick, bevelEnabled: false })
+    let mat
+    if (sh.kind === 'blue') {
+      const [m0, m1, m2] = mats.main
+      const c = hsbToColour(m0, Math.min(100, Math.max(0, m1 * (1 + sh.shade[0]))), Math.min(100, Math.max(0, m2 * (1 + sh.shade[1]))))
+      mat = new THREE.MeshStandardMaterial({ color: c, roughness: 0.7, metalness: 0 })
+    } else mat = mats.gap
+    const mesh = new THREE.Mesh(geo, mat)
+    mesh.rotation.x = -Math.PI / 2
+    // a hair of extra height per module so overlapping modules never flicker
+    mesh.position.y = sh.level * levelThick + sh.towerIndex * 0.0004
+    mesh.castShadow = mesh.receiveShadow = true
+    face.add(mesh)
+  }
+  return face
+}
+
+// hinge: a pivot on the shared edge, the face pushed out beyond it
+function hinged(face, at, out) {
+  const pivot = new THREE.Group()
+  pivot.position.set(...at)
+  face.position.set(...out)
+  pivot.add(face)
+  return pivot
+}
+
+export function createFoldOven(container, options = {}) {
+  let colourway = options.colourway || colourways[1]
+  let seed = options.seed ?? Math.floor(Math.random() * 1e9)
+
+  const renderer = new THREE.WebGLRenderer({ antialias: true })
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2))
+  renderer.shadowMap.enabled = true
+  renderer.shadowMap.type = THREE.PCFSoftShadowMap
+  container.appendChild(renderer.domElement)
+
+  const scene = new THREE.Scene()
+  const camera = new THREE.PerspectiveCamera(35, 1, 0.05, 100)
+  camera.position.set(3.6, 3.6, 5.2)
+
+  const controls = new OrbitControls(camera, renderer.domElement)
+  controls.target.set(0.25, 0.4, 0)
+  controls.enableDamping = true
+  controls.minDistance = 1.5
+  controls.maxDistance = 12
+  controls.maxPolarAngle = Math.PI * 0.49
+
+  scene.add(new THREE.HemisphereLight(0xffffff, 0x223044, 1.2))
+  const sun = new THREE.DirectionalLight(0xffffff, 2.2)
+  sun.position.set(3, 6, 2.5)
+  sun.castShadow = true
+  sun.shadow.mapSize.set(2048, 2048)
+  Object.assign(sun.shadow.camera, { left: -3.5, right: 3.5, top: 3.5, bottom: -3.5, near: 0.5, far: 20 })
+  sun.shadow.bias = -0.0005
+  scene.add(sun)
+
+  // plinth
+  const plinthH = 0.25
+  const plinthMat = new THREE.MeshStandardMaterial({ roughness: 0.9 })
+  // wide enough for the flat cross (4 x 3 faces), which reaches further right
+  const plinth = new THREE.Mesh(new THREE.BoxGeometry(4.6, plinthH, 3.6), plinthMat)
+  plinth.position.set(0.5, -plinthH / 2, 0)
+  plinth.receiveShadow = true
+  scene.add(plinth)
+
+  let oven = null
+  let pivots = null
+  let fold = options.fold ?? 0
+  let showPanels = options.panels ?? true
+
+  function build() {
+    if (oven) {
+      scene.remove(oven)
+      oven.traverse((o) => {
+        if (o.geometry) o.geometry.dispose()
+        if (o.material && o.material !== plinthMat) o.material.dispose()
+      })
+    }
+    const bg = colourway.bg
+    scene.background = hsbToColour(bg[0], bg[1], bg[2] * 0.7)
+    plinthMat.color = hsbToColour(bg[0], bg[1], Math.min(100, bg[2] * 2.2))
+    const mats = {
+      main: colourway.main,
+      panel: new THREE.MeshStandardMaterial({ color: hsbToColour(bg[0], bg[1], bg[2] * 1.6), roughness: 0.85 }),
+      gap: new THREE.MeshStandardMaterial({ color: hsbToColour(bg[0], bg[1], bg[2]), roughness: 0.85 }),
+    }
+
+    const rand = seeded(seed)
+    const f = {}
+    for (const cell of [6, 2, 5, 7, 8, 10]) f[cell] = buildFace(cell, rand, mats)
+
+    oven = new THREE.Group()
+    oven.add(f[6]) // the crossing: the lid once folded
+    const p5_ = hinged(f[5], [-S / 2, 0, 0], [-S / 2, 0, 0])
+    const p7 = hinged(f[7], [S / 2, 0, 0], [S / 2, 0, 0])
+    const p8 = hinged(f[8], [S / 2, 0, 0], [S / 2, 0, 0])
+    f[7].add(p8) // grid 8 hangs off grid 7: it ends up as the floor
+    const p2 = hinged(f[2], [0, 0, -S / 2], [0, 0, -S / 2])
+    const p10 = hinged(f[10], [0, 0, S / 2], [0, 0, S / 2])
+    oven.add(p5_, p7, p2, p10)
+    pivots = { p5: p5_, p7, p8, p2, p10 }
+    scene.add(oven)
+    setPanels(showPanels)
+    setFold(fold)
+  }
+
+  function setFold(t) {
+    // t: 0 = flat cross, 1 = closed cube. Eased so the fold settles gently.
+    fold = Math.min(1, Math.max(0, t))
+    const a = (Math.PI / 2) * fold
+    pivots.p5.rotation.z = a
+    pivots.p7.rotation.z = -a
+    // grid 8 starts folding a little later, so the lid closes last
+    pivots.p8.rotation.z = -(Math.PI / 2) * Math.min(1, Math.max(0, fold * 1.25 - 0.25))
+    pivots.p2.rotation.x = -a
+    pivots.p10.rotation.x = a
+    // lift as the walls hang down, so the cube always stands on the plinth
+    oven.position.y = panelThick + S * Math.sin(a) + 0.001
+  }
+
+  function setPanels(on) {
+    showPanels = on
+    oven.traverse((o) => {
+      if (o.userData.panel) o.userData.panel.visible = on
+    })
+  }
+
+  // tap/click (not drag) to fold or unfold
+  let target = null
+  let downAt = null
+  renderer.domElement.addEventListener('pointerdown', (e) => (downAt = [e.clientX, e.clientY]))
+  renderer.domElement.addEventListener('pointerup', (e) => {
+    if (downAt && Math.hypot(e.clientX - downAt[0], e.clientY - downAt[1]) < 5) {
+      target = fold < 0.5 ? 1 : 0
+    }
+    downAt = null
+  })
+
+  function resize() {
+    const w = container.clientWidth, h = container.clientHeight
+    renderer.setSize(w, h)
+    camera.aspect = w / h
+    camera.updateProjectionMatrix()
+  }
+  new ResizeObserver(resize).observe(container)
+  resize()
+
+  const listeners = []
+  renderer.setAnimationLoop(() => {
+    if (target !== null) {
+      const next = fold + Math.sign(target - fold) * 0.012
+      if (Math.abs(target - fold) <= 0.012) {
+        setFold(target)
+        target = null
+      } else setFold(next)
+      listeners.forEach((fn) => fn(fold))
+    }
+    controls.update()
+    renderer.render(scene, camera)
+  })
+
+  build()
+
+  return {
+    setFold(t) {
+      target = null
+      setFold(t)
+    },
+    animateTo(t) {
+      target = t
+    },
+    onFold(fn) {
+      listeners.push(fn)
+    },
+    setPanels,
+    setColourway(cw) {
+      colourway = cw
+      build()
+    },
+    newSeed() {
+      seed = Math.floor(Math.random() * 1e9)
+      build()
+    },
+    get fold() {
+      return fold
+    },
+  }
+}

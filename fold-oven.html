@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Ghost Kitchen 3D Oven</title>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@200;400&display=swap">
+  <style>
+    html, body { margin: 0; height: 100%; background: #0e1016; color: #fff; font-family: 'IBM Plex Sans', sans-serif; font-weight: 200; overflow: hidden; }
+    #oven { position: fixed; inset: 0; }
+    #controls { position: fixed; left: 16px; right: 16px; bottom: 16px; display: flex; gap: 16px; align-items: center; flex-wrap: wrap; font-size: 13px; letter-spacing: 0.05em; text-transform: uppercase; }
+    #controls input[type=range] { flex: 1; min-width: 160px; accent-color: #fff; }
+    #controls button, #controls select { background: transparent; color: #fff; border: 1px solid rgba(255,255,255,0.5); font: inherit; padding: 6px 10px; cursor: pointer; }
+    #controls select option { background: #0e1016; }
+    #controls label { display: flex; gap: 6px; align-items: center; cursor: pointer; }
+  </style>
+  <script type="importmap">
+    { "imports": {
+      "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+      "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+    } }
+  </script>
+</head>
+<body>
+  <div id="oven"></div>
+  <div id="controls">
+    <span>Fold</span>
+    <input id="fold" type="range" min="0" max="1" step="0.001" value="0">
+    <button id="play">Fold up</button>
+    <select id="colour"></select>
+    <label><input id="panels" type="checkbox" checked> Panels</label>
+    <button id="seed">New oven</button>
+  </div>
+  <script type="module">
+    import { createFoldOven, colourways } from './fold-oven.js'
+
+    // the recipe's own blue: ?recipe=red-lentil-soup, else the first in recipes/index.json
+    const params = new URLSearchParams(location.search)
+    let colourway = colourways[1]
+    try {
+      const list = await (await fetch('recipes/index.json')).json()
+      const file = params.get('recipe') ? params.get('recipe') + '.json' : list[0]
+      const recipe = await (await fetch('recipes/' + file)).json()
+      colourway = colourways.find((c) => c.name === recipe.colourway) || colourway
+    } catch (e) {}
+
+    const oven = createFoldOven(document.getElementById('oven'), { colourway })
+
+    const slider = document.getElementById('fold')
+    const play = document.getElementById('play')
+    const label = (t) => (play.textContent = t < 0.5 ? 'Fold up' : 'Unfold')
+    slider.addEventListener('input', () => { oven.setFold(+slider.value); label(+slider.value) })
+    play.addEventListener('click', () => oven.animateTo(oven.fold < 0.5 ? 1 : 0))
+    oven.onFold((t) => { slider.value = t; label(t) })
+
+    const select = document.getElementById('colour')
+    colourways.forEach((c, i) => select.add(new Option(c.name, i, false, c === colourway)))
+    select.addEventListener('change', () => oven.setColourway(colourways[select.value]))
+    document.getElementById('panels').addEventListener('change', (e) => oven.setPanels(e.target.checked))
+    document.getElementById('seed').addEventListener('click', () => oven.newSeed())
+  </script>
+</body>
+</html>
