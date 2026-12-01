@@ -202,25 +202,43 @@ function partColour(sh, mats) {
   return hsbToColour(m0, Math.min(100, Math.max(0, m1 * (1 + sh.shade[0]))), Math.min(100, Math.max(0, m2 * (1 + sh.shade[1]))))
 }
 
-// adds the visible parts of shapes to parent as flat-coloured solids,
-// their outer face at height lift
-function addSheet(parent, shapes, mats, lift = 0) {
-  for (const { shape, polys } of visibleParts(shapes)) {
-    const cap = new THREE.MeshBasicMaterial({ color: partColour(shape, mats) })
-    for (const [outer, ...holes] of polys) {
-      const sh = toShape(outer.slice(0, -1))
-      for (const hole of holes) sh.holes.push(new THREE.Path(hole.slice(0, -1).map(([x, y]) => new THREE.Vector2(x, -y))))
-      const geo = new THREE.ExtrudeGeometry(sh, { depth: sheetDepth, bevelEnabled: false })
-      // keep only the outer face: the inner one would show through the
-      // holes from the far side of the oven
-      const lids = geo.groups[0]
-      lids.count /= 2
-      lids.start += lids.count
-      const mesh = new THREE.Mesh(geo, [cap, mats.edge])
+const polyShape = ([outer, ...holes]) => {
+  const sh = toShape(outer.slice(0, -1))
+  for (const hole of holes) sh.holes.push(new THREE.Path(hole.slice(0, -1).map(([x, y]) => new THREE.Vector2(x, -y))))
+  return sh
+}
+
+// adds the visible parts of shapes to parent: each part's face flat in its
+// own colour, at height lift, and under them one solid for the whole sheet
+// whose cut edges are one flat blue. The edges come from the sheet's outline
+// as a whole, so neighbouring parts don't each get walls that fight over the
+// same spot (the flicker). clip: trim the sheet to the face's square, so
+// nothing pokes into the neighbouring faces at the cube's edges.
+function addSheet(parent, shapes, mats, lift = 0, clip = false) {
+  const square = [[[-S / 2, -S / 2], [S / 2, -S / 2], [S / 2, S / 2], [-S / 2, S / 2], [-S / 2, -S / 2]]]
+  let all = []
+  for (const part of visibleParts(shapes)) {
+    let polys = part.polys
+    try {
+      if (clip) polys = polygonClipping.intersection(polys, square)
+      all = all.length ? polygonClipping.union(all, polys) : polys
+    } catch (e) {}
+    if (!polys.length) continue
+    const cap = new THREE.MeshBasicMaterial({ color: partColour(part.shape, mats), polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 })
+    for (const poly of polys) {
+      const mesh = new THREE.Mesh(new THREE.ShapeGeometry(polyShape(poly)), cap)
       mesh.rotation.x = -Math.PI / 2
-      mesh.position.y = lift - sheetDepth
+      mesh.position.y = lift
       parent.add(mesh)
     }
+  }
+  for (const poly of all) {
+    const geo = new THREE.ExtrudeGeometry(polyShape(poly), { depth: sheetDepth, bevelEnabled: false })
+    geo.groups[0].count = 0 // walls only: the faces are drawn above, and the inside face would show through the holes
+    const mesh = new THREE.Mesh(geo, [mats.edge, mats.edge])
+    mesh.rotation.x = -Math.PI / 2
+    mesh.position.y = lift - sheetDepth
+    parent.add(mesh)
   }
 }
 
@@ -228,9 +246,9 @@ function addSheet(parent, shapes, mats, lift = 0) {
 // swung this far open on its own fold line, to hint at the fold-up
 const doorOpen = 30 // degrees
 
-function buildCutoutFace(shapes, mats) {
+function buildCutoutFace(shapes, mats, clip) {
   const face = new THREE.Group()
-  addSheet(face, shapes, mats)
+  addSheet(face, shapes, mats, 0, clip)
   return face
 }
 
@@ -285,7 +303,7 @@ function buildHotPlates(rand, mats) {
 
 function buildFace(cell, rand, mats) {
   const shapes = makeFaceShapes(cell, rand)
-  if (mats.cutout) return buildCutoutFace(shapes, mats)
+  if (mats.cutout) return buildCutoutFace(shapes, mats, typeof cell !== 'string')
   const face = new THREE.Group()
   const isFlap = typeof cell === 'string'
 
@@ -392,7 +410,7 @@ export function createFoldOven(container, options = {}) {
       gap: new THREE.MeshStandardMaterial({ color: hsbToColour(bg[0], bg[1], bg[2]), roughness: 0.85 }),
       cutout,
       // the cut edges of every sheet: one darker flat blue
-      edge: new THREE.MeshBasicMaterial({ color: hsbToColour(colourway.main[0], Math.min(100, colourway.main[1] * 1.1), colourway.main[2] * 0.5) }),
+      edge: new THREE.MeshBasicMaterial({ color: hsbToColour(colourway.main[0], Math.min(100, colourway.main[1] * 1.1), colourway.main[2] * 0.72) }),
     }
 
     const rand = seeded(seed)
