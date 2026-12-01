@@ -431,13 +431,30 @@ export function createFoldOven(container, options = {}) {
 
     // TEST: flaps, as the sketch's tabs — on grids 5 and 7, one on each of
     // the edges that run along the cross's arm, sticking out past the cube
+    // On the door side they're on the door instead: one on each of its side
+    // edges, folded in at right angles, so they'd slot inside the side walls
+    // (grids 5 and 7) if the door were shut.
     flapPivots = []
+    // hinged a hair inside the edge, so once folded in a flap sits just
+    // inside the neighbouring face instead of in the same plane (flicker)
+    const e = S / 2 - 0.012
     for (const cell of [5, 7]) {
       for (const side of ['top', 'bottom']) {
         const flap = buildFace('flap-' + side, rand, mats)
-        // hinged a hair inside the edge, so once folded in the flap sits just
-        // inside the neighbouring face instead of in the same plane (flicker)
-        const e = S / 2 - 0.012
+        if (side === 'bottom' && cutout) {
+          // on the door's edge next to this wall: -x for grid 5, +x for grid 7
+          const dir = cell === 5 ? -1 : 1
+          const turned = new THREE.Group() // the flap's hinge turned to run along the door's side
+          turned.add(flap)
+          flap.rotation.y = Math.PI // 'bottom' flaps grow towards +z; turn them to grow towards -z first
+          turned.rotation.y = -dir * Math.PI / 2 // now growing out past the door's side edge
+          const pivot = new THREE.Group()
+          pivot.position.x = dir * e
+          pivot.rotation.z = -dir * Math.PI / 2 // folded in at right angles
+          pivot.add(turned)
+          f[10].add(pivot)
+          continue
+        }
         const pivot = hinged(flap, [0, 0, side === 'top' ? -e : e], [0, 0, 0])
         pivot.userData.side = side
         f[cell].add(pivot)
