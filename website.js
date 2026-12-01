@@ -146,36 +146,89 @@ function drawMarginalia(recipe, cw) {
     keepOut.some((k) => x < k.x + k.w + gap && x + w > k.x - gap && y < k.y + k.h + gap && y + h > k.y - gap) ||
     placed.some((k) => x < k.x + k.w + gap && x + w > k.x - gap && y < k.y + k.h + gap && y + h > k.y - gap)
 
-  // slugs: the sketch's outline dashes, black / page colour / accent core
-  // (as the dark version recolours them), drawn as short wandering lines
-  const k = b / 14
-  function slug(pts) {
+  // the rough background grid, as in the sketch's dark ground: fine
+  // light dashes along every grid line, crossing at the corners, each a
+  // little uneven. Cleared again behind the sketch, title, oven and words.
+  const g = Math.max(10, b * 0.75)
+  ctx.lineCap = 'butt'
+  for (const vertical of [false, true]) {
+    const span = vertical ? W : H
+    const run = vertical ? H : W
+    for (let i = 0; i * g <= span; i++) {
+      for (let j = 0; j * g <= run; j++) {
+        const dash = g * R(0.3, 0.55)
+        const wob = g * 0.06
+        const a = j * g - dash / 2 + R(-wob, wob)
+        const c = i * g + R(-wob, wob)
+        ctx.strokeStyle = `rgba(255,${Math.round(R(205, 240))},${Math.round(R(205, 240))},${R(0.25, 0.6).toFixed(2)})`
+        ctx.lineWidth = Math.max(1, b * R(0.04, 0.07))
+        ctx.beginPath()
+        if (vertical) { ctx.moveTo(c, a); ctx.lineTo(c, a + dash) }
+        else { ctx.moveTo(a, c); ctx.lineTo(a + dash, c) }
+        ctx.stroke()
+      }
+    }
+  }
+  const clear = b * 0.25
+  for (const box of keepOut) ctx.clearRect(box.x - clear, box.y - clear, box.w + clear * 2, box.h + clear * 2)
+
+  // slugs: chains of little pills, as the sketch's outlines read close up —
+  // each pill black edged, a fine light ring, dark inside, an accent core —
+  // laid end to end, each one overlapping the last
+  const pw = b * 0.45 // pill thickness
+  const pl = pw * 3 // pill length
+  function pill(x0, y0, x1, y1) {
     ctx.lineCap = 'round'
-    ctx.lineJoin = 'round'
-    for (const [wid, col] of [[4 * k, 'rgb(0,0,0)'], [3 * k, css(cw.bg)], [1.4 * k, css(cw.accent)]]) {
+    for (const [wid, col] of [[pw, 'rgb(0,0,0)'], [pw * 0.8, 'rgba(225,225,230,0.9)'], [pw * 0.62, 'rgb(12,12,14)'], [pw * 0.28, css(cw.accent)]]) {
       ctx.beginPath()
-      pts.forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)))
+      ctx.moveTo(x0, y0)
+      ctx.lineTo(x1, y1)
       ctx.strokeStyle = col
       ctx.lineWidth = wid
       ctx.stroke()
     }
   }
+  // a chain of n pills starting at (x, y) heading a, turning up to 'turn'
+  // per pill; returns the pills so they can be checked before drawing
+  function chain(x, y, a, n, turn) {
+    const pills = []
+    for (let i = 0; i < n; i++) {
+      const x1 = x + Math.cos(a) * pl, y1 = y + Math.sin(a) * pl
+      pills.push([x, y, x1, y1])
+      x = x + Math.cos(a) * pl * 0.78
+      y = y + Math.sin(a) * pl * 0.78
+      a += R(-turn, turn)
+    }
+    return pills
+  }
+  const chainBox = (pills) => {
+    const xs = pills.flatMap((p) => [p[0], p[2]]), ys = pills.flatMap((p) => [p[1], p[3]])
+    const x = Math.min(...xs) - pw, y = Math.min(...ys) - pw
+    return { x, y, w: Math.max(...xs) + pw - x, h: Math.max(...ys) + pw - y }
+  }
 
-  // 1. slugs hugging the edges of things, as they hug the shapes in the sketch
+  // 1. chains hugging the edges of things, as they hug the shapes in the sketch
   for (const box of keepOut) {
     const runs = 1 + Math.floor(rand() * 2)
     for (let r = 0; r < runs; r++) {
-      const off = b * 0.35
+      const off = clear + pw * 0.6
       const side = Math.floor(rand() * 4)
-      const len = (side % 2 ? box.h : box.w) * R(0.15, 0.45)
-      const along = (side % 2 ? box.h : box.w) * R(0, 1) - len / 2
-      let pts
-      if (side === 0) pts = [[box.x + along, box.y - off], [box.x + along + len, box.y - off]]
-      else if (side === 2) pts = [[box.x + along, box.y + box.h + off], [box.x + along + len, box.y + box.h + off]]
-      else if (side === 1) pts = [[box.x + box.w + off, box.y + along], [box.x + box.w + off, box.y + along + len]]
-      else pts = [[box.x - off, box.y + along], [box.x - off, box.y + along + len]]
-      pts = pts.map(([x, y]) => [clamp(x, b * 0.4, W - b * 0.4), clamp(y, b * 0.4, H - b * 0.4)])
-      slug(pts)
+      const edge = side % 2 ? box.h : box.w
+      const n = Math.max(2, Math.round((edge * R(0.15, 0.45)) / (pl * 0.78)))
+      const along = edge * R(0.05, 0.7)
+      let x, y, a
+      if (side === 0) [x, y, a] = [box.x + along, box.y - off, 0]
+      else if (side === 2) [x, y, a] = [box.x + along, box.y + box.h + off, 0]
+      else if (side === 1) [x, y, a] = [box.x + box.w + off, box.y + along, Math.PI / 2]
+      else [x, y, a] = [box.x - off, box.y + along, Math.PI / 2]
+      const pills = chain(x, y, a, n, 0.06)
+      // keep a run within the page
+      if (pills.some(([x0, y0, x1, y1]) => Math.min(x0, x1) < pw || Math.min(y0, y1) < pw || Math.max(x0, x1) > W - pw || Math.max(y0, y1) > H - pw)) continue
+      // and clear of every box, its own included, so it never drifts onto the words
+      const cb = chainBox(pills)
+      if (keepOut.some((o) => cb.x < o.x + o.w && cb.x + cb.w > o.x && cb.y < o.y + o.h && cb.y + cb.h > o.y)) continue
+      pills.forEach((p) => pill(...p))
+      placed.push(cb)
     }
   }
 
@@ -213,24 +266,13 @@ function drawMarginalia(recipe, cw) {
     }
   }
 
-  // 3. loose slugs wandering in what's left
-  for (let n = 0, t = 0; n < 16 && t < 3000; t++) {
-    const len = b * R(1.2, 3.5)
-    const steps = 10
-    let x = R(0, W), y = R(0, H), a = R(0, Math.PI * 2)
-    const pts = [[x, y]]
-    for (let i = 0; i < steps; i++) {
-      a += R(-0.45, 0.45)
-      x += Math.cos(a) * (len / steps)
-      y += Math.sin(a) * (len / steps)
-      pts.push([x, y])
-    }
-    const xs = pts.map((p) => p[0]), ys = pts.map((p) => p[1])
-    const bx = Math.min(...xs), by = Math.min(...ys)
-    const bw = Math.max(...xs) - bx, bh = Math.max(...ys) - by
-    if (hits(bx, by, bw, bh, b * 0.2)) continue
-    placed.push({ x: bx, y: by, w: bw, h: bh })
-    slug(pts)
+  // 3. loose chains wandering in what's left
+  for (let n = 0, t = 0; n < 22 && t < 6000; t++) {
+    const pills = chain(R(0, W), R(0, H), R(0, Math.PI * 2), 2 + Math.floor(rand() * 4), 0.9)
+    const box = chainBox(pills)
+    if (hits(box.x, box.y, box.w, box.h, b * 0.15)) continue
+    placed.push(box)
+    pills.forEach((p) => pill(...p))
     n++
   }
 }
@@ -259,10 +301,17 @@ function relayout() {
   fitWords()
   drawMarginalia(recipe, cw)
 }
-await document.fonts.load('200 16px "IBM Plex Sans"')
+await document.fonts.load('200 16px "Inter"')
 relayout()
 let timer
-window.addEventListener('resize', () => {
+// redo the fit and the margins whenever the layout settles at a new size
+// (twice: once soon, once more when everything has certainly settled)
+let timer2
+function relayoutSoon() {
   clearTimeout(timer)
-  timer = setTimeout(relayout, 150)
-})
+  clearTimeout(timer2)
+  timer = setTimeout(relayout, 200)
+  timer2 = setTimeout(relayout, 800)
+}
+window.addEventListener('resize', relayoutSoon)
+new ResizeObserver(relayoutSoon).observe(document.querySelector('.col'))

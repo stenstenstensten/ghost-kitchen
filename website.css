@@ -13,7 +13,7 @@
 
 * { box-sizing: border-box; }
 html, body { margin: 0; background: var(--bg); color: var(--ink); }
-body { font-family: 'IBM Plex Sans', sans-serif; position: relative; }
+body { font-family: 'Inter', sans-serif; position: relative; }
 
 #marginalia { position: absolute; left: 0; top: 0; pointer-events: none; z-index: 0; }
 
@@ -61,7 +61,8 @@ body { font-family: 'IBM Plex Sans', sans-serif; position: relative; }
 .text { grid-area: text; overflow: hidden; min-height: 0; }
 .text p {
   margin: 0;
-  font-weight: 200; /* the sketch's own text-box font */
+  font-family: 'Inter', sans-serif;
+  font-weight: 200; /* Inter Extra Light */
   letter-spacing: 0.06em;
   line-height: 1.32;
   text-align: justify;
