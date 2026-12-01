@@ -119,6 +119,7 @@ async function loadRecipe() {
 
 function setup() {
   createCanvas(windowWidth, windowHeight)
+  setUpTaps()
   pixelDensity(3) // supersample so the render (and the artSnapshot used for zooming) holds more real detail — isSolidPixel() accounts for this when indexing pixels[]
   colorMode(HSB, 360, 100, 100)
   rectMode(CENTER)
@@ -179,6 +180,8 @@ function draw() {
   // wait for the recipe, since its steps choose the cartoons drawn in
   if (!recipe) return
   layoutPage()
+  lastLayoutW = windowWidth
+  lastLayoutH = windowHeight
   let f = frameLayout()
 
   // size the landscape canvas so its 12-cell grid, plus a small margin
@@ -719,13 +722,20 @@ function splitBalanced(str) {
 // from also synthesising a mouseClicked() for the same tap — belt-and-
 // braces backed by the debounce in advanceFocus(), since some environments
 // fire both handlers for a single click/tap regardless.
-function mouseClicked() {
-  advanceFocus()
-}
-
-function touchStarted() {
-  advanceFocus()
-  return false
+// a tap or click on the drawing steps on; a drag or swipe doesn't (so on a
+// phone you can still scroll the page past the drawing). Pointer events
+// cover mouse, touch and pen alike — see setUpTaps(), called from setup()
+function setUpTaps() {
+  let el = drawingContext.canvas
+  el.style.cursor = 'pointer'
+  el.style.touchAction = 'manipulation' // no double-tap zoom delay
+  let down = null
+  el.addEventListener('pointerdown', (e) => (down = { x: e.clientX, y: e.clientY, t: performance.now() }))
+  el.addEventListener('pointerup', (e) => {
+    if (down && Math.hypot(e.clientX - down.x, e.clientY - down.y) < 12 && performance.now() - down.t < 700) advanceFocus()
+    down = null
+  })
+  el.addEventListener('pointercancel', () => (down = null))
 }
 
 let lastAdvanceTime = -1000
@@ -1023,8 +1033,13 @@ function drawGridStructure() {
   }
 }
 
+// draw() re-fits the page to the window and regenerates. On phones the
+// address bar showing or hiding nudges the height on almost every touch;
+// that alone mustn't throw away the drawing (and the step you're on)
+let lastLayoutW = 0, lastLayoutH = 0
 function windowResized() {
-  redraw() // draw() re-fits the page to the window and regenerates
+  if (windowWidth === lastLayoutW && abs(windowHeight - lastLayoutH) < lastLayoutH * 0.15) return
+  redraw()
 }
 
 // places a tower so its flat (local bottom, anchor) edge sits at
