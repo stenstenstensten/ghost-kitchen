@@ -172,9 +172,6 @@ function layFlat(mesh, y) {
 // holes, not stacked on top. The modules are worked out as exact outlines,
 // in the sketch's drawing order: each blue piece keeps only the part that no
 // later piece (blue or dark) covers, and the dark pieces are simply holes.
-// Each visible part is then given a little thickness: its face in its own
-// flat colour, its cut edges in one darker flat blue.
-const sheetDepth = 0.03 // how thick each sheet is
 
 const ring = (pts) => pts.map(([x, y]) => [x, y])
 function visibleParts(shapes) {
@@ -208,12 +205,10 @@ const polyShape = ([outer, ...holes]) => {
   return sh
 }
 
-// adds the visible parts of shapes to parent: each part's face flat in its
-// own colour, at height lift, and under them one solid for the whole sheet
-// whose cut edges are one flat blue. The edges come from the sheet's outline
-// as a whole, so neighbouring parts don't each get walls that fight over the
-// same spot (the flicker). clip: trim the sheet to the face's square, so
-// nothing pokes into the neighbouring faces at the cube's edges.
+// adds the visible parts of shapes to parent, completely flat: each part
+// in its own flat colour at height lift, no thickness, no light or shade,
+// and one fine outline round the sheet as a whole. clip: trim the sheet to
+// the face's square, so nothing pokes into the neighbouring faces.
 function addSheet(parent, shapes, mats, lift = 0, clip = false) {
   const square = [[[-S / 2, -S / 2], [S / 2, -S / 2], [S / 2, S / 2], [-S / 2, S / 2], [-S / 2, -S / 2]]]
   let all = []
@@ -232,13 +227,13 @@ function addSheet(parent, shapes, mats, lift = 0, clip = false) {
       parent.add(mesh)
     }
   }
+  // no thickness: just a fine flat outline round the sheet's cut edges, so
+  // a face seen edge-on still shows as a line
   for (const poly of all) {
-    const geo = new THREE.ExtrudeGeometry(polyShape(poly), { depth: sheetDepth, bevelEnabled: false })
-    geo.groups[0].count = 0 // walls only: the faces are drawn above, and the inside face would show through the holes
-    const mesh = new THREE.Mesh(geo, [mats.edge, mats.edge])
-    mesh.rotation.x = -Math.PI / 2
-    mesh.position.y = lift - sheetDepth
-    parent.add(mesh)
+    for (const r of poly) {
+      const pts = r.map(([x, y]) => new THREE.Vector3(x, lift + 0.0005, y))
+      parent.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts), mats.outline))
+    }
   }
 }
 
@@ -296,7 +291,7 @@ function buildHotPlates(rand, mats) {
   spots.forEach(([sx, sy], i) => {
     const w = S * (0.17 + rand() * 0.06), h = w * (0.85 + rand() * 0.3)
     const cx = sx * S * 0.2, cy = sy * S * 0.2
-    addSheet(plates, baubleShapes(cx, cy, w, h, baublePalettes[picks[i]], rand), mats, sheetDepth * 0.6)
+    addSheet(plates, baubleShapes(cx, cy, w, h, baublePalettes[picks[i]], rand), mats, 0.004)
   })
   return plates
 }
@@ -410,7 +405,7 @@ export function createFoldOven(container, options = {}) {
       gap: new THREE.MeshStandardMaterial({ color: hsbToColour(bg[0], bg[1], bg[2]), roughness: 0.85 }),
       cutout,
       // the cut edges of every sheet: one darker flat blue
-      edge: new THREE.MeshBasicMaterial({ color: hsbToColour(colourway.main[0], Math.min(100, colourway.main[1] * 1.1), colourway.main[2] * 0.72) }),
+      outline: new THREE.LineBasicMaterial({ color: hsbToColour(colourway.main[0], Math.min(100, colourway.main[1] * 1.1), colourway.main[2] * 0.72) }),
     }
 
     const rand = seeded(seed)
@@ -434,7 +429,10 @@ export function createFoldOven(container, options = {}) {
     for (const cell of [5, 7]) {
       for (const side of ['top', 'bottom']) {
         const flap = buildFace('flap-' + side, rand, mats)
-        const pivot = hinged(flap, [0, 0, side === 'top' ? -S / 2 : S / 2], [0, 0, 0])
+        // hinged a hair inside the edge, so once folded in the flap sits just
+        // inside the neighbouring face instead of in the same plane (flicker)
+        const e = S / 2 - 0.012
+        const pivot = hinged(flap, [0, 0, side === 'top' ? -e : e], [0, 0, 0])
         pivot.userData.side = side
         f[cell].add(pivot)
         flapPivots.push(pivot)
