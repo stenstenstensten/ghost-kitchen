@@ -62,6 +62,7 @@ body { font-family: 'Inter', sans-serif; position: relative; }
   font-family: 'Inter', sans-serif;
   font-weight: 200; /* Inter Extra Light */
   letter-spacing: 0.06em;
+  text-transform: uppercase;
   line-height: 1.32;
   text-align: justify;
   hyphens: auto;
