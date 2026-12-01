@@ -221,10 +221,15 @@ function addSheet(parent, shapes, mats, lift = 0, clip = false) {
     if (!polys.length) continue
     const cap = new THREE.MeshBasicMaterial({ color: partColour(part.shape, mats), polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 })
     for (const poly of polys) {
-      const mesh = new THREE.Mesh(new THREE.ShapeGeometry(polyShape(poly)), cap)
-      mesh.rotation.x = -Math.PI / 2
-      mesh.position.y = lift
-      parent.add(mesh)
+      const geo = new THREE.ShapeGeometry(polyShape(poly))
+      // the front in the part's own colour, the back (seen from inside the
+      // oven, or through its holes) in one plain flat blue
+      for (const m of [cap, mats.back]) {
+        const mesh = new THREE.Mesh(geo, m)
+        mesh.rotation.x = -Math.PI / 2
+        mesh.position.y = lift
+        parent.add(mesh)
+      }
     }
   }
   // no thickness: just a fine flat outline round the sheet's cut edges, so
@@ -405,6 +410,7 @@ export function createFoldOven(container, options = {}) {
       gap: new THREE.MeshStandardMaterial({ color: hsbToColour(bg[0], bg[1], bg[2]), roughness: 0.85 }),
       cutout,
       // the cut edges of every sheet: one darker flat blue
+      back: new THREE.MeshBasicMaterial({ color: hsbToColour(colourway.main[0], Math.min(100, colourway.main[1] * 1.05), colourway.main[2] * 0.62), side: THREE.BackSide, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 }),
       outline: new THREE.LineBasicMaterial({ color: hsbToColour(colourway.main[0], Math.min(100, colourway.main[1] * 1.1), colourway.main[2] * 0.72) }),
     }
 
