@@ -48,7 +48,7 @@ body { font-family: 'Inter', sans-serif; position: relative; }
 .title { grid-area: title; display: flex; margin: 0; font-weight: 200; }
 
 /* the drop cap: G in the sketch's dot alphabet, in its own ruled cell */
-.g { flex: none; width: var(--gw); height: calc(var(--rowH) * 2); border: 1px solid var(--line); border-right: 0; display: block; position: relative; }
+.g { flex: none; width: var(--gw); height: calc(var(--rowH) * 2); border: 1px solid var(--line); border-right: 0; display: block; position: relative; background: var(--accent); }
 
 /* HOST over KITCHEN, one letter per cell, as the sketch's letter grid */
 .rows { flex: none; width: var(--tw); display: flex; flex-direction: column; border: 1px solid var(--line); }
@@ -74,6 +74,10 @@ body { font-family: 'Inter', sans-serif; position: relative; }
 /* the 3D canvas follows its box, never the other way round */
 .oven canvas { position: absolute; inset: 0; width: 100% !important; height: 100% !important; }
 .oven:active { cursor: grabbing; }
+
+/* TEST: the shouted sentence in the dot alphabet */
+.shout-word { white-space: nowrap; }
+.shout-word svg { display: inline-block; height: 0.78em; vertical-align: -0.02em; margin: 0 0.05em; }
 
 /* the words' drop cap: T in the dot alphabet, in a ruled box 3 lines deep */
 .cap { position: relative; float: left; width: 3em; height: 3.96em; margin: 0.2em 0.6em 0 0; border: 1px solid var(--line); }

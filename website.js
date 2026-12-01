@@ -170,7 +170,8 @@ function drawMarginalia(recipe, cw) {
     }
   }
   const clear = b * 0.25
-  for (const box of keepOut) ctx.clearRect(box.x - clear, box.y - clear, box.w + clear * 2, box.h + clear * 2)
+  // (the grid carries on under the words)
+  for (const box of keepOut.slice(0, -1)) ctx.clearRect(box.x - clear, box.y - clear, box.w + clear * 2, box.h + clear * 2)
 
   // the recipe's cartoons, scattered in the gaps (biggest that fits)
   const names = (recipe.icons || []).filter((n) => cartoons[n])
@@ -214,6 +215,7 @@ const cw = colourways.find((c) => c.name === recipe.colourway) || colourways[1]
 const root = document.documentElement.style
 root.setProperty('--bg', css(cw.bg))
 root.setProperty('--line', 'rgba(255,255,255,0.75)')
+root.setProperty('--accent', css(cw.accent)) // the slugs' core colour in the sketch
 
 document.getElementById('sketch').src = 'tower-module-dark.html' + (recipe.name !== 'none' ? '?recipe=' + encodeURIComponent(recipe.name) : '')
 drawDotLetter(document.getElementById('dropcap'), 'G', cw)
@@ -222,6 +224,28 @@ document.querySelectorAll('.row span').forEach((cell, i) => {
   const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg')
   cell.replaceChildren(svg)
   drawDotLetter(svg, cell.dataset.ch, cw, i * 50 + 7, 0.9)
+})
+// TEST: the shouted sentence in the dot alphabet, one small letter per
+// character, words kept whole so lines only break between them
+document.querySelectorAll('.shout').forEach((el) => {
+  const words = el.textContent.split(' ')
+  el.setAttribute('aria-label', el.textContent)
+  el.textContent = ''
+  words.forEach((word, wi) => {
+    const w = document.createElement('span')
+    w.className = 'shout-word'
+    w.setAttribute('aria-hidden', 'true')
+    ;[...word].forEach((ch, ci) => {
+      if (!pixelFont[ch]) return w.append(ch)
+      const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg')
+      const g = pixelFont[ch]
+      svg.style.width = (0.78 * g[0].length) / g.length + 'em' // keeps each letter's own shape
+      w.append(svg)
+      drawDotLetter(svg, ch, cw, 500 + wi * 20 + ci, 0.12)
+    })
+    el.append(w)
+    if (wi < words.length - 1) el.append(' ')
+  })
 })
 // the words' drop cap
 drawDotLetter(document.getElementById('capT'), 'T', cw, 321, 0.7)
