@@ -172,14 +172,14 @@ function drawMarginalia(recipe, cw) {
   const clear = b * 0.25
   for (const box of keepOut) ctx.clearRect(box.x - clear, box.y - clear, box.w + clear * 2, box.h + clear * 2)
 
-  // slugs, as the sketch's outlines read close up: fat little pills (black
-  // edge, fine light ring, dark inside, a thick accent core), linked into
-  // chains like sausages and gathered into bunches like grapes, each pill
-  // overlapping the one drawn before it
-  const pw = b * 0.4 // pill thickness
-  function pill([x0, y0, x1, y1]) {
+  // slugs, as the sketch's outlines read close up: many small pills (black
+  // edge, fine light ring, dark inside, an accent core), packed tight and
+  // overlapping, two or three abreast, so together they make one chain;
+  // and bunches of them, like grapes
+  const pw = b * 0.26 // one pill's thickness
+  function pill([x0, y0, x1, y1, w = pw]) {
     ctx.lineCap = 'round'
-    const layers = [[pw, 'rgb(0,0,0)'], [pw * 0.84, 'rgba(225,225,232,0.95)'], [pw * 0.68, 'rgb(10,10,12)'], [pw * 0.34, css(cw.accent)]]
+    const layers = [[w, 'rgb(0,0,0)'], [w * 0.82, 'rgba(225,225,232,0.95)'], [w * 0.66, 'rgb(10,10,12)'], [w * 0.36, css(cw.accent)]]
     for (const [wid, col] of layers) {
       ctx.beginPath()
       ctx.moveTo(x0, y0)
@@ -189,41 +189,59 @@ function drawMarginalia(recipe, cw) {
       ctx.stroke()
     }
   }
-  // sausages: n links end to end, zig-zagging by 'zig' either side of the
-  // heading, which drifts by up to 'turn' per link
-  function sausages(x, y, a, n, zig, turn) {
+  // a chain along a path (list of points): a pill every little way, each
+  // lying along the path, 'rows' of them side by side, slightly uneven
+  function chainAlong(path, rows) {
     const pills = []
-    for (let i = 0; i < n; i++) {
-      const L = pw * R(1.0, 1.6) // centre-line length; with the round ends a link is 2-2.6x as long as it is fat
-      const h = a + (i % 2 ? zig : -zig) * R(0.6, 1.2)
-      const x1 = x + Math.cos(h) * L, y1 = y + Math.sin(h) * L
-      pills.push([x, y, x1, y1])
-      // next link starts a little back from this one's end, so they overlap
-      x = x1 - Math.cos(h) * pw * 0.25
-      y = y1 - Math.sin(h) * pw * 0.25
-      a += R(-turn, turn)
+    const step = pw * 0.8
+    for (let i = 1; i < path.length; i++) {
+      const [ax, ay] = path[i - 1], [bx, by] = path[i]
+      const len = Math.hypot(bx - ax, by - ay)
+      const tx = (bx - ax) / len, ty = (by - ay) / len
+      for (let d = 0; d < len; d += step) {
+        for (let r = 0; r < rows; r++) {
+          const o = (r - (rows - 1) / 2) * pw * 0.62 + R(-0.08, 0.08) * pw
+          const cx = ax + tx * d - ty * o, cy = ay + ty * d + tx * o
+          const ang = Math.atan2(ty, tx) + R(-0.12, 0.12)
+          const h = pw * R(0.4, 0.65)
+          pills.push([cx - Math.cos(ang) * h, cy - Math.sin(ang) * h, cx + Math.cos(ang) * h, cy + Math.sin(ang) * h])
+        }
+      }
     }
     return pills
   }
-  // grapes: a bunch of short pills fanned out from a stalk at (x, y),
-  // hanging in direction a; drawn back to front so the front ones overlap
-  function grapes(x, y, a, n) {
-    const pills = []
+  // a wandering path from (x, y): n steps, heading a, turning gently
+  function wander(x, y, a, n, turn) {
+    const path = [[x, y]]
     for (let i = 0; i < n; i++) {
-      const d = pw * R(0.3, 1.6) // how far down the bunch
-      const sideways = pw * R(-0.9, 0.9) * (0.4 + d / (pw * 1.6))
-      const cx = x + Math.cos(a) * d - Math.sin(a) * sideways
-      const cy = y + Math.sin(a) * d + Math.cos(a) * sideways
-      const h = a + R(-1.3, 1.3)
-      const L = pw * R(0.2, 0.9) // short: nearly round
-      pills.push([cx - (Math.cos(h) * L) / 2, cy - (Math.sin(h) * L) / 2, cx + (Math.cos(h) * L) / 2, cy + (Math.sin(h) * L) / 2])
+      a += R(-turn, turn)
+      x += Math.cos(a) * pw * 1.2
+      y += Math.sin(a) * pw * 1.2
+      path.push([x, y])
     }
-    return pills
+    return path
+  }
+  // grapes: a tight bunch of slightly bigger pills, all leaning roughly the
+  // same way, drawn top to bottom so each overlaps the one above
+  function grapes(x, y, n) {
+    const pills = []
+    const lean = R(0, Math.PI)
+    const rx = pw * R(1.6, 3), ry = pw * R(1.2, 2.2)
+    const w = pw * 1.15
+    for (let i = 0; i < n; i++) {
+      const t = R(0, Math.PI * 2), u = Math.sqrt(rand())
+      const cx = x + Math.cos(t) * rx * u, cy = y + Math.sin(t) * ry * u
+      const ang = lean + R(-0.35, 0.35)
+      const h = w * R(0.5, 0.9)
+      pills.push([cx - Math.cos(ang) * h, cy - Math.sin(ang) * h, cx + Math.cos(ang) * h, cy + Math.sin(ang) * h, w])
+    }
+    return pills.sort((p, q) => p[1] + p[3] - (q[1] + q[3]))
   }
   const boxOf = (pills) => {
     const xs = pills.flatMap((p) => [p[0], p[2]]), ys = pills.flatMap((p) => [p[1], p[3]])
-    const x = Math.min(...xs) - pw / 2, y = Math.min(...ys) - pw / 2
-    return { x, y, w: Math.max(...xs) + pw / 2 - x, h: Math.max(...ys) + pw / 2 - y }
+    const pad = pw * 0.6
+    const x = Math.min(...xs) - pad, y = Math.min(...ys) - pad
+    return { x, y, w: Math.max(...xs) + pad - x, h: Math.max(...ys) + pad - y }
   }
   const overlaps = (a, o) => a.x < o.x + o.w && a.x + a.w > o.x && a.y < o.y + o.h && a.y + a.h > o.y
   // draws a group of pills if it stays on the page and off every box
@@ -237,26 +255,27 @@ function drawMarginalia(recipe, cw) {
     return true
   }
 
-  // 1. sausage chains hugging the edges of things, as the outlines hug the
-  // shapes in the sketch, some with a bunch of grapes hanging off the end
+  // 1. chains hugging the edges of things, as the outlines hug the shapes
+  // in the sketch, some with a bunch of grapes growing off them
   for (const box of keepOut) {
     for (let side = 0; side < 4; side++) {
       if (rand() > 0.75) continue
-      const off = clear + pw * 0.5
+      const rows = 2 + Math.floor(rand() * 2)
+      const off = clear + pw * (0.6 + (rows - 1) * 0.31)
       const edge = side % 2 ? box.h : box.w
-      const span = edge * R(0.25, 0.7)
-      const n = Math.max(2, Math.round(span / (pw * 1.1)))
+      const span = edge * R(0.3, 0.9)
       const along = (edge - span) * rand()
-      let x, y, a, out
-      if (side === 0) [x, y, a, out] = [box.x + along, box.y - off, 0, -Math.PI / 2]
-      else if (side === 2) [x, y, a, out] = [box.x + along, box.y + box.h + off, 0, Math.PI / 2]
-      else if (side === 1) [x, y, a, out] = [box.x + box.w + off, box.y + along, Math.PI / 2, 0]
-      else [x, y, a, out] = [box.x - off, box.y + along, Math.PI / 2, Math.PI]
-      const pills = sausages(x, y, a, n, 0.3, 0.04)
-      if (!tryDraw(pills, false)) continue
-      if (rand() < 0.5) {
-        const [, , ex, ey] = pills[pills.length - 1]
-        tryDraw(grapes(ex + Math.cos(out) * pw * 0.4, ey + Math.sin(out) * pw * 0.4, out + R(-0.4, 0.4), 5 + Math.floor(rand() * 5)), false)
+      let p0, p1, out
+      if (side === 0) [p0, p1, out] = [[box.x + along, box.y - off], [box.x + along + span, box.y - off], [0, -1]]
+      else if (side === 2) [p0, p1, out] = [[box.x + along, box.y + box.h + off], [box.x + along + span, box.y + box.h + off], [0, 1]]
+      else if (side === 1) [p0, p1, out] = [[box.x + box.w + off, box.y + along], [box.x + box.w + off, box.y + along + span], [1, 0]]
+      else [p0, p1, out] = [[box.x - off, box.y + along], [box.x - off, box.y + along + span], [-1, 0]]
+      if (!tryDraw(chainAlong([p0, p1], rows), false)) continue
+      if (rand() < 0.45) {
+        const t = R(0.1, 0.9)
+        const gx = p0[0] + (p1[0] - p0[0]) * t + out[0] * pw * 2.5
+        const gy = p0[1] + (p1[1] - p0[1]) * t + out[1] * pw * 2.5
+        tryDraw(grapes(gx, gy, 10 + Math.floor(rand() * 12)), false)
       }
     }
   }
@@ -295,10 +314,12 @@ function drawMarginalia(recipe, cw) {
     }
   }
 
-  // 3. loose sausages and bunches of grapes in what's left
+  // 3. loose chains and bunches of grapes in what's left
   for (let n = 0, t = 0; n < 40 && t < 10000; t++) {
-    const x = R(0, W), y = R(0, H), a = R(0, Math.PI * 2)
-    const pills = rand() < 0.7 ? sausages(x, y, a, 3 + Math.floor(rand() * 6), 0.35, 0.4) : grapes(x, y, a, 5 + Math.floor(rand() * 4))
+    const x = R(0, W), y = R(0, H)
+    const pills = rand() < 0.65
+      ? chainAlong(wander(x, y, R(0, Math.PI * 2), 4 + Math.floor(rand() * 12), 0.3), 1 + Math.floor(rand() * 3))
+      : grapes(x, y, 8 + Math.floor(rand() * 14))
     if (tryDraw(pills, true)) n++
   }
 }
