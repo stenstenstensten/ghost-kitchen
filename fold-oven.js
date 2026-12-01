@@ -14,18 +14,18 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
 
 // the same 12 blues as darkColourways in tower-module-portrait.js
 export const colourways = [
-  { name: 'Electric blue', main: [222, 80, 95], bg: [225, 35, 8] },
-  { name: 'Cobalt', main: [215, 85, 80], bg: [215, 40, 7] },
-  { name: 'Cerulean', main: [200, 75, 90], bg: [205, 40, 8] },
-  { name: 'Steel blue', main: [210, 40, 80], bg: [215, 20, 9] },
-  { name: 'Ultramarine', main: [230, 85, 85], bg: [232, 40, 7] },
-  { name: 'Azure', main: [208, 70, 98], bg: [210, 35, 8] },
-  { name: 'Sky', main: [198, 55, 95], bg: [205, 30, 9] },
-  { name: 'Prussian', main: [205, 80, 60], bg: [205, 45, 6] },
-  { name: 'Royal', main: [225, 75, 75], bg: [228, 35, 7] },
-  { name: 'Cornflower', main: [220, 50, 92], bg: [222, 25, 9] },
-  { name: 'Denim', main: [212, 55, 68], bg: [214, 30, 8] },
-  { name: 'Ice blue', main: [195, 35, 98], bg: [200, 25, 8] },
+  { name: 'Electric blue', main: [222, 80, 95], bg: [225, 35, 8], accent: [35, 90, 100] },
+  { name: 'Cobalt', main: [215, 85, 80], bg: [215, 40, 7], accent: [44, 85, 95] },
+  { name: 'Cerulean', main: [200, 75, 90], bg: [205, 40, 8], accent: [25, 90, 100] },
+  { name: 'Steel blue', main: [210, 40, 80], bg: [215, 20, 9], accent: [80, 70, 90] },
+  { name: 'Ultramarine', main: [230, 85, 85], bg: [232, 40, 7], accent: [45, 90, 100] },
+  { name: 'Azure', main: [208, 70, 98], bg: [210, 35, 8], accent: [30, 85, 100] },
+  { name: 'Sky', main: [198, 55, 95], bg: [205, 30, 9], accent: [40, 95, 98] },
+  { name: 'Prussian', main: [205, 80, 60], bg: [205, 45, 6], accent: [48, 80, 98] },
+  { name: 'Royal', main: [225, 75, 75], bg: [228, 35, 7], accent: [20, 90, 100] },
+  { name: 'Cornflower', main: [220, 50, 92], bg: [222, 25, 9], accent: [50, 85, 95] },
+  { name: 'Denim', main: [212, 55, 68], bg: [214, 30, 8], accent: [35, 80, 95] },
+  { name: 'Ice blue', main: [195, 35, 98], bg: [200, 25, 8], accent: [28, 90, 100] },
 ]
 
 // ---------- settings ----------
@@ -211,7 +211,10 @@ export function createFoldOven(container, options = {}) {
   let colourway = options.colourway || colourways[1]
   let seed = options.seed ?? Math.floor(Math.random() * 1e9)
 
-  const renderer = new THREE.WebGLRenderer({ antialias: true })
+  // options: transparent (no background, for sitting on a page), spin
+  // (turns slowly by itself), zoom (false stops scroll/pinch zooming),
+  // distance (camera distance; smaller = the oven fills more of the frame)
+  const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: !!options.transparent })
   renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2))
   renderer.shadowMap.enabled = true
   renderer.shadowMap.type = THREE.PCFSoftShadowMap
@@ -219,7 +222,7 @@ export function createFoldOven(container, options = {}) {
 
   const scene = new THREE.Scene()
   const camera = new THREE.PerspectiveCamera(35, 1, 0.05, 100)
-  camera.position.set(2.6, 2.3, 3.6)
+  camera.position.set(2.6, 1.8, 3.6).setLength(options.distance ?? 4.8).add(new THREE.Vector3(0, 0.5, 0))
 
   const controls = new OrbitControls(camera, renderer.domElement)
   controls.target.set(0, 0.5, 0)
@@ -227,6 +230,10 @@ export function createFoldOven(container, options = {}) {
   controls.minDistance = 1.5
   controls.maxDistance = 12
   controls.maxPolarAngle = Math.PI * 0.49
+  controls.enableZoom = options.zoom ?? true
+  controls.enablePan = false
+  controls.autoRotate = !!options.spin
+  controls.autoRotateSpeed = 1.2
 
   scene.add(new THREE.HemisphereLight(0xffffff, 0x223044, 1.2))
   const sun = new THREE.DirectionalLight(0xffffff, 2.2)
@@ -254,7 +261,7 @@ export function createFoldOven(container, options = {}) {
       })
     }
     const bg = colourway.bg
-    scene.background = hsbToColour(bg[0], bg[1], bg[2] * 0.7)
+    scene.background = options.transparent ? null : hsbToColour(bg[0], bg[1], bg[2] * 0.7)
     const mats = {
       main: colourway.main,
       panel: new THREE.MeshStandardMaterial({ color: hsbToColour(bg[0], bg[1], bg[2] * 1.6), roughness: 0.85 }),
