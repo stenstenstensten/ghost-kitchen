@@ -173,8 +173,9 @@ function layFlat(mesh, y) {
 const texPerUnit = 1024
 const sheetDepth = 0.03 // how thick each sheet is
 const sheetLayers = 16
-function buildCutoutFace(shapes, mats) {
-  const face = new THREE.Group()
+// paints shapes in order onto one canvas: blue pieces (or any piece with
+// its own colour) filled, dark pieces cut away
+function paintSheet(shapes, mats) {
   let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity
   for (const sh of shapes) for (const [x, y] of sh.pts) {
     x0 = Math.min(x0, x); y0 = Math.min(y0, y); x1 = Math.max(x1, x); y1 = Math.max(y1, y)
@@ -191,7 +192,10 @@ function buildCutoutFace(shapes, mats) {
     ctx.beginPath()
     sh.pts.forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)))
     ctx.closePath()
-    if (sh.kind === 'blue') {
+    if (sh.colour) {
+      ctx.globalCompositeOperation = 'source-over'
+      ctx.fillStyle = sh.colour
+    } else if (sh.kind === 'blue') {
       ctx.globalCompositeOperation = 'source-over'
       ctx.fillStyle = hsbToColour(m0, Math.min(100, Math.max(0, m1 * (1 + sh.shade[0]))), Math.min(100, Math.max(0, m2 * (1 + sh.shade[1])))).getStyle()
     } else {
@@ -203,31 +207,110 @@ function buildCutoutFace(shapes, mats) {
   const tex = new THREE.CanvasTexture(canvas)
   tex.colorSpace = THREE.SRGBColorSpace
   tex.anisotropy = 8
-  // depth: the sheet is a stack of thin layers, the outer one at full colour
-  // and the ones under it darker, so the cut edges read as solid blue walls.
-  // Only the outside of each sheet is drawn: through the holes you see past
-  // the far side of the oven rather than the inside of its walls, so it
-  // looks as busy as the flat drawing, not twice as busy.
-  const geo = new THREE.PlaneGeometry(w, h)
-  const layerMats = []
+  return { tex, x0, y0, w, h }
+}
+
+// adds the painted sheet (or the band of it between 2D y = ya and yb) to
+// parent, as a stack of thin layers: the outer one at full colour and the
+// ones under it darker, so the cut edges read as solid walls. Only the
+// outside of each sheet is drawn: through the holes you see past the far
+// side of the oven rather than the inside of its walls, so it looks as busy
+// as the flat drawing, not twice as busy. shiftZ moves it (for hinging);
+// lift raises it off the face.
+function addSheet(parent, sheet, ya = sheet.y0, yb = sheet.y0 + sheet.h, shiftZ = 0, lift = 0) {
+  const { tex, x0, y0, w, h } = sheet
+  const geo = new THREE.PlaneGeometry(w, yb - ya)
+  const va = 1 - (ya - y0) / h, vb = 1 - (yb - y0) / h
+  const uv = geo.attributes.uv
+  for (let i = 0; i < uv.count; i++) uv.setY(i, vb + uv.getY(i) * (va - vb))
   for (let k = 0; k < sheetLayers; k++) {
     const t = k / (sheetLayers - 1) // 0 = innermost, 1 = outer face
     const m = new THREE.MeshStandardMaterial({ map: tex, alphaTest: 0.5, side: THREE.FrontSide, shadowSide: THREE.DoubleSide, roughness: 0.7, metalness: 0 })
     m.color.setScalar(k === sheetLayers - 1 ? 1 : 0.45 + 0.25 * t)
-    layerMats.push(m)
-    const sheet = new THREE.Mesh(geo, m)
-    sheet.rotation.x = -Math.PI / 2
-    sheet.position.set(x0 + w / 2, 0.001 - sheetDepth * (1 - t), y0 + h / 2)
-    sheet.castShadow = k === sheetLayers - 1
-    sheet.receiveShadow = true
-    face.add(sheet)
+    const mesh = new THREE.Mesh(geo, m)
+    mesh.rotation.x = -Math.PI / 2
+    mesh.position.set(x0 + w / 2, lift + 0.001 - sheetDepth * (1 - t), (ya + yb) / 2 + shiftZ)
+    mesh.castShadow = k === sheetLayers - 1
+    mesh.receiveShadow = true
+    parent.add(mesh)
   }
+}
+
+// the oven door: the front face's top band stays put, the rest swings open
+// on a hinge along its bottom edge (the floor end once folded)
+const doorCell = 10
+const doorTop = -S / 2 + S * 0.2 // the band above this stays
+const doorOpen = 30 // degrees
+
+function buildCutoutFace(shapes, mats, cell) {
+  const face = new THREE.Group()
+  const sheet = paintSheet(shapes, mats)
+  if (cell !== doorCell) {
+    addSheet(face, sheet)
+    return face
+  }
+  addSheet(face, sheet, sheet.y0, doorTop)
+  const hinge = new THREE.Group()
+  hinge.position.z = S / 2
+  hinge.rotation.x = (doorOpen * Math.PI) / 180 // outward
+  addSheet(hinge, sheet, doorTop, sheet.y0 + sheet.h, -S / 2)
+  face.add(hinge)
+  face.userData.door = hinge
   return face
+}
+
+// hot plates: the sketch's baubles (renderRazorNotchTower): 7 notched
+// rectangles, each centred on the first and nudged a little up, down, left
+// or right, alternating the bauble's own colours with cut-away gaps
+const baublePalettes = [
+  [[0, 100, 45], [0, 55, 65], [0, 35, 85]], // red
+  [[30, 70, 45], [30, 55, 65], [30, 35, 85]], // orange
+  [[5, 60, 40], [5, 50, 60], [5, 30, 82]],
+  [[160, 55, 40], [160, 45, 60], [160, 28, 85]], // teal
+  [[270, 55, 40], [270, 40, 62], [270, 25, 85]], // purple
+  [[325, 60, 45], [325, 45, 68], [325, 28, 90]], // pink
+  [[15, 65, 42], [15, 50, 63], [15, 32, 87]], // rust
+  [[60, 55, 45], [60, 42, 68], [60, 25, 88]], // olive
+  [[130, 55, 40], [130, 42, 62], [130, 25, 85]], // leaf green
+  [[350, 60, 45], [350, 45, 66], [350, 28, 90]], // crimson
+]
+function notchPts(w, h) {
+  const hw = w / 2, hh = h / 2, n = Math.min(w, h) * 0.15
+  return [[-hw + n, -hh], [hw - n, -hh], [hw - n, -hh + n], [hw, -hh + n], [hw, hh - n], [hw - n, hh - n],
+    [hw - n, hh], [-hw + n, hh], [-hw + n, hh - n], [-hw, hh - n], [-hw, -hh + n], [-hw + n, -hh + n]]
+}
+function baubleShapes(cx, cy, w, h, palette, rand) {
+  const R = (a, b) => a + rand() * (b - a)
+  const shapes = []
+  let ox = 0, oy = 0, cw = w, ch = h
+  for (let level = 0; level < 7; level++) {
+    const pts = notchPts(cw, ch).map(([x, y]) => [cx + ox + x, cy + oy + y])
+    if (level % 2 === 1) shapes.push({ pts, kind: 'gap' })
+    else shapes.push({ pts, colour: hsbToColour(...palette[(level / 2) % 3]).getStyle() })
+    cw = w * R(0.1, 0.6)
+    ch = h * R(0.1, 0.6)
+    const [dx, dy] = [[1, 0], [-1, 0], [0, 1], [0, -1]][Math.floor(rand() * 4)]
+    const mag = R(0, w * 0.25)
+    ox = dx * mag
+    oy = dy * mag
+  }
+  return shapes
+}
+function buildHotPlates(rand, mats) {
+  const plates = new THREE.Group()
+  const picks = [...baublePalettes.keys()].sort(() => rand() - 0.5).slice(0, 4)
+  const spots = [[-1, -1], [1, -1], [-1, 1], [1, 1]]
+  spots.forEach(([sx, sy], i) => {
+    const w = S * (0.17 + rand() * 0.06), h = w * (0.85 + rand() * 0.3)
+    const cx = sx * S * 0.2, cy = sy * S * 0.2
+    addSheet(plates, paintSheet(baubleShapes(cx, cy, w, h, baublePalettes[picks[i]], rand), mats), undefined, undefined, 0, sheetDepth * 0.6)
+  })
+  return plates
 }
 
 function buildFace(cell, rand, mats) {
   const shapes = makeFaceShapes(cell, rand)
-  if (mats.cutout) return buildCutoutFace(shapes, mats)
+  if (mats.cutout) return buildCutoutFace(shapes, mats, cell)
   const face = new THREE.Group()
   const isFlap = typeof cell === 'string'
 
@@ -358,6 +441,10 @@ export function createFoldOven(container, options = {}) {
         flapPivots.push(pivot)
       }
     }
+
+    // the four hot plates on the lid (their own random numbers, so adding
+    // them leaves the rest of the oven as it was)
+    if (cutout) f[6].add(buildHotPlates(seeded(seed + 1), mats))
 
     scene.add(oven)
     setPanels(showPanels)
