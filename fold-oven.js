@@ -373,6 +373,10 @@ export function createFoldOven(container, options = {}) {
   Object.assign(sun.shadow.camera, { left: -3.5, right: 3.5, top: 3.5, bottom: -3.5, near: 0.5, far: 20 })
   sun.shadow.bias = -0.0005
   scene.add(sun)
+  // a softer light from below, so the underside isn't lost in shadow
+  const under = new THREE.DirectionalLight(0xffffff, 1.1)
+  under.position.set(-2, -5, -1.5)
+  scene.add(under)
 
 
   let oven = null
