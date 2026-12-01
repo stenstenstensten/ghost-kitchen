@@ -165,12 +165,16 @@ function drawMarginalia(recipe, cw) {
     const lineO = vertical ? ox : oy, runO = vertical ? oy : ox
     for (let i = Math.floor(-lineO / g); lineO + i * g <= span; i++) {
       for (let j = Math.floor(-runO / g); runO + j * g <= run; j++) {
+        // under the words, only the first row keeps its verticals
+        const gx = lineO + i * g, gy = runO + j * g
+        const skip = vertical && gx > words.x + 1 && gx < words.x + words.w - 1 && gy > words.y + g * 1.5 && gy < words.y + words.h + g * 0.5
         const dash = g * R(0.3, 0.55)
         const wob = g * 0.06
         const a = runO + j * g - dash / 2 + R(-wob, wob)
         const c = lineO + i * g + R(-wob, wob)
         ctx.strokeStyle = `rgba(255,${Math.round(R(205, 240))},${Math.round(R(205, 240))},${R(0.25, 0.6).toFixed(2)})`
         ctx.lineWidth = Math.max(1, b * R(0.04, 0.07))
+        if (skip) continue // (after the random draws, so the cartoons stay put)
         ctx.beginPath()
         if (vertical) { ctx.moveTo(c, a); ctx.lineTo(c, a + dash) }
         else { ctx.moveTo(a, c); ctx.lineTo(a + dash, c) }
