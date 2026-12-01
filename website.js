@@ -182,7 +182,7 @@ function drawMarginalia(recipe, cw) {
       }
     }
   }
-  const clear = b * 0.25
+  const clear = 0 // the grid runs right up to the edge of each box
   // (the grid carries on under the words)
   for (const box of keepOut.filter((k) => k !== words)) ctx.clearRect(box.x - clear, box.y - clear, box.w + clear * 2, box.h + clear * 2)
 
