@@ -48,7 +48,7 @@ body { font-family: 'Inter', sans-serif; position: relative; }
 .title { grid-area: title; display: flex; margin: 0; font-weight: 200; }
 
 /* the drop cap: G in the sketch's dot alphabet, in its own ruled cell */
-.g { flex: none; width: var(--gw); height: calc(var(--rowH) * 2); border: 1px solid var(--line); border-right: 0; display: block; position: relative; background: var(--accent); }
+.g { flex: none; width: var(--gw); height: calc(var(--rowH) * 2); border: 1px solid var(--line); border-right: 0; display: block; position: relative; }
 
 /* HOST over KITCHEN, one letter per cell, as the sketch's letter grid */
 .rows { flex: none; width: var(--tw); display: flex; flex-direction: column; border: 1px solid var(--line); }
@@ -74,6 +74,12 @@ body { font-family: 'Inter', sans-serif; position: relative; }
 /* the 3D canvas follows its box, never the other way round */
 .oven canvas { position: absolute; inset: 0; width: 100% !important; height: 100% !important; }
 .oven:active { cursor: grabbing; }
+
+/* the tea towel photo, set into the words like the oven */
+.towel { float: left; width: 24cqw; aspect-ratio: 1.04; margin: 0.3em 0.8em 0.3em 0; border: 1px solid var(--line); position: relative; overflow: hidden; }
+.towel img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; display: block; }
+/* until there's a photo: a plain labelled box */
+.towel.empty { display: grid; place-items: center; font-size: 0.75em; letter-spacing: 0.15em; text-transform: uppercase; color: var(--line); text-align: center; }
 
 /* TEST: the shouted sentence in the dot alphabet */
 .shout-word { white-space: nowrap; }

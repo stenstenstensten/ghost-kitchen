@@ -77,7 +77,9 @@ async function loadRecipe() {
 
 // ---------- the dot alphabet ----------
 // a letter in the dot alphabet into an <svg>; seed gives each letter its own chamfers and shades
-function drawDotLetter(svg, ch, cw, seed = 999, pad = 0.55) {
+// tone: 'white' (faintly tinted whites, as the sketch's text box) or 'blue'
+// (shades of the recipe's blue, as the sketch's towers)
+function drawDotLetter(svg, ch, cw, seed = 999, pad = 0.55, tone = 'white') {
   const glyph = pixelFont[ch]
   const rows = glyph.length, cols = glyph[0].length
   // pad: space round the letter inside its cell, in dots
@@ -89,7 +91,8 @@ function drawDotLetter(svg, ch, cw, seed = 999, pad = 0.55) {
       if (glyph[r][c] !== '1') continue
       // white, each dot faintly tinted, as the sketch's text box drop cap
       const n = seed * 100 + r * cols + c
-      const col = [cw.main[0], clamp((hash01(n) - 0.5) * 30, 0, 100), clamp(100 + (hash01(n + 7) - 0.5) * 30, 0, 100)]
+      const [bs, bb] = tone === 'blue' ? [cw.main[1], cw.main[2]] : [0, 100]
+      const col = [cw.main[0], clamp(bs + (hash01(n) - 0.5) * 30, 0, 100), clamp(bb + (hash01(n + 7) - 0.5) * 30, 0, 100)]
       const pts = chamferedPts(c + 0.5, r + 0.5, 1, 1, Math.floor(hash01(n + 3) * 4), 0.25 + hash01(n + 5) * 0.3)
       out += `<polygon points="${pts.map((p) => p.join(',')).join(' ')}" fill="${css(col)}"/>`
     }
@@ -148,18 +151,23 @@ function drawMarginalia(recipe, cw) {
 
   // the rough background grid, as in the sketch's dark ground: fine
   // light dashes along every grid line, crossing at the corners, each a
-  // little uneven. Cleared again behind the sketch, title, oven and words.
-  const g = Math.max(10, b * 0.75)
+  // little uneven. Cleared again behind the sketch, title and oven. Its
+  // spacing is the words' line height, lined up with the words' box, so
+  // every line of text sits in a row of the grid.
+  const words = keepOut[keepOut.length - 1]
+  const g = parseFloat(getComputedStyle(document.getElementById('words')).lineHeight)
+  const ox = words.x, oy = words.y
   ctx.lineCap = 'butt'
   for (const vertical of [false, true]) {
     const span = vertical ? W : H
     const run = vertical ? H : W
-    for (let i = 0; i * g <= span; i++) {
-      for (let j = 0; j * g <= run; j++) {
+    const lineO = vertical ? ox : oy, runO = vertical ? oy : ox
+    for (let i = Math.floor(-lineO / g); lineO + i * g <= span; i++) {
+      for (let j = Math.floor(-runO / g); runO + j * g <= run; j++) {
         const dash = g * R(0.3, 0.55)
         const wob = g * 0.06
-        const a = j * g - dash / 2 + R(-wob, wob)
-        const c = i * g + R(-wob, wob)
+        const a = runO + j * g - dash / 2 + R(-wob, wob)
+        const c = lineO + i * g + R(-wob, wob)
         ctx.strokeStyle = `rgba(255,${Math.round(R(205, 240))},${Math.round(R(205, 240))},${R(0.25, 0.6).toFixed(2)})`
         ctx.lineWidth = Math.max(1, b * R(0.04, 0.07))
         ctx.beginPath()
@@ -171,7 +179,7 @@ function drawMarginalia(recipe, cw) {
   }
   const clear = b * 0.25
   // (the grid carries on under the words)
-  for (const box of keepOut.slice(0, -1)) ctx.clearRect(box.x - clear, box.y - clear, box.w + clear * 2, box.h + clear * 2)
+  for (const box of keepOut.filter((k) => k !== words)) ctx.clearRect(box.x - clear, box.y - clear, box.w + clear * 2, box.h + clear * 2)
 
   // the recipe's cartoons, scattered in the gaps (biggest that fits)
   const names = (recipe.icons || []).filter((n) => cartoons[n])
@@ -218,12 +226,12 @@ root.setProperty('--line', 'rgba(255,255,255,0.75)')
 root.setProperty('--accent', css(cw.accent)) // the slugs' core colour in the sketch
 
 document.getElementById('sketch').src = 'tower-module-dark.html' + (recipe.name !== 'none' ? '?recipe=' + encodeURIComponent(recipe.name) : '')
-drawDotLetter(document.getElementById('dropcap'), 'G', cw)
+drawDotLetter(document.getElementById('dropcap'), 'G', cw, 999, 0.55, 'blue')
 // HOST / KITCHEN: every letter in the dot alphabet, one per ruled cell
 document.querySelectorAll('.row span').forEach((cell, i) => {
   const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg')
   cell.replaceChildren(svg)
-  drawDotLetter(svg, cell.dataset.ch, cw, i * 50 + 7, 0.9)
+  drawDotLetter(svg, cell.dataset.ch, cw, i * 50 + 7, 0.9, 'blue')
 })
 // TEST: the shouted sentence in the dot alphabet, one small letter per
 // character, words kept whole so lines only break between them
@@ -247,6 +255,15 @@ document.querySelectorAll('.shout').forEach((el) => {
     if (wi < words.length - 1) el.append(' ')
   })
 })
+// the tea towel photo: images/teatowel.jpg; a labelled box until it exists
+const towelImg = document.querySelector('#towel img')
+const towelMissing = () => {
+  const box = document.getElementById('towel')
+  box.classList.add('empty')
+  box.textContent = 'Tea towel photo'
+}
+towelImg.addEventListener('error', towelMissing)
+if (towelImg.complete && !towelImg.naturalWidth) towelMissing()
 // the words' drop cap
 drawDotLetter(document.getElementById('capT'), 'T', cw, 321, 0.7)
 createFoldOven(document.getElementById('oven'), { colourway: cw, transparent: true, spin: true, zoom: false, distance: 3.8 })
