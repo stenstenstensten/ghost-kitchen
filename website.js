@@ -77,8 +77,9 @@ async function loadRecipe() {
 
 // ---------- the dot alphabet ----------
 // a letter in the dot alphabet into an <svg>; seed gives each letter its own chamfers and shades
-// tone: 'white' (faintly tinted whites, as the sketch's text box) or 'blue'
-// (shades of the recipe's blue, as the sketch's towers)
+// tone: 'white' (faintly tinted whites, as the sketch's text box), 'pale'
+// (whites and pale greys, for the title) or 'blue' (shades of the recipe's
+// blue, as the sketch's towers)
 // pad: space round the letter, in dots — one number, or [sideways, up-and-down]
 function drawDotLetter(svg, ch, cw, seed = 999, pad = 0.55, tone = 'white') {
   const [px, py] = Array.isArray(pad) ? pad : [pad, pad]
@@ -92,8 +93,9 @@ function drawDotLetter(svg, ch, cw, seed = 999, pad = 0.55, tone = 'white') {
       if (glyph[r][c] !== '1') continue
       // white, each dot faintly tinted, as the sketch's text box drop cap
       const n = seed * 100 + r * cols + c
-      const [bs, bb] = tone === 'blue' ? [cw.main[1], cw.main[2]] : [0, 100]
-      const col = [cw.main[0], clamp(bs + (hash01(n) - 0.5) * 30, 0, 100), clamp(bb + (hash01(n + 7) - 0.5) * 30, 0, 100)]
+      const [bs, bb] = tone === 'blue' ? [cw.main[1], cw.main[2]] : tone === 'pale' ? [0, 88] : [0, 100]
+      const [ss, sb] = tone === 'pale' ? [10, 26] : [30, 30] // how far each dot strays
+      const col = [cw.main[0], clamp(bs + (hash01(n) - 0.5) * ss, 0, 100), clamp(bb + (hash01(n + 7) - 0.5) * sb, 0, 100)]
       const pts = chamferedPts(c + 0.5, r + 0.5, 1, 1, Math.floor(hash01(n + 3) * 4), 0.25 + hash01(n + 5) * 0.3)
       out += `<polygon points="${pts.map((p) => p.join(',')).join(' ')}" fill="${css(col)}"/>`
     }
@@ -233,12 +235,12 @@ root.setProperty('--blue', css(cw.main))
 document.getElementById('sketch').src = 'tower-module-dark.html' + (recipe.name !== 'none' ? '?recipe=' + encodeURIComponent(recipe.name) : '')
 // the G runs from the top of HOST to the foot of KITCHEN: its cell is two rows
 // tall, and each row's letter sits 0.9 dots in from its 5.8-dot-tall cell
-drawDotLetter(document.getElementById('dropcap'), 'G', cw, 999, [0.2, 0.367], 'blue')
+drawDotLetter(document.getElementById('dropcap'), 'G', cw, 999, [0.2, 0.367], 'pale')
 // HOST / KITCHEN: every letter in the dot alphabet, one per ruled cell
 document.querySelectorAll('.row span').forEach((cell, i) => {
   const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg')
   cell.replaceChildren(svg)
-  drawDotLetter(svg, cell.dataset.ch, cw, i * 50 + 7, 0.9, 'blue')
+  drawDotLetter(svg, cell.dataset.ch, cw, i * 50 + 7, 0.9, 'pale')
 })
 // small dot-alphabet text, one letter per character, words kept whole so
 // lines only break between them: the shouted sentence (TEST, in whites) and

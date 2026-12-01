@@ -171,6 +171,8 @@ function layFlat(mesh, y) {
 // dark pieces cut away, so they are holes in the sheet rather than dark
 // slabs stacked on top. The sheet is a single plane, see-through where cut.
 const texPerUnit = 1024
+const sheetDepth = 0.03 // how thick each sheet is
+const sheetLayers = 16
 function buildCutoutFace(shapes, mats) {
   const face = new THREE.Group()
   let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity
@@ -201,12 +203,25 @@ function buildCutoutFace(shapes, mats) {
   const tex = new THREE.CanvasTexture(canvas)
   tex.colorSpace = THREE.SRGBColorSpace
   tex.anisotropy = 8
-  const mat = new THREE.MeshStandardMaterial({ map: tex, alphaTest: 0.5, side: THREE.DoubleSide, roughness: 0.7, metalness: 0 })
-  const sheet = new THREE.Mesh(new THREE.PlaneGeometry(w, h), mat)
-  sheet.rotation.x = -Math.PI / 2
-  sheet.position.set(x0 + w / 2, 0.001, y0 + h / 2)
-  sheet.castShadow = sheet.receiveShadow = true
-  face.add(sheet)
+  // depth: the sheet is a stack of thin layers, the outer one at full colour
+  // and the ones under it darker, so the cut edges read as solid blue walls.
+  // Only the outside of each sheet is drawn: through the holes you see past
+  // the far side of the oven rather than the inside of its walls, so it
+  // looks as busy as the flat drawing, not twice as busy.
+  const geo = new THREE.PlaneGeometry(w, h)
+  const layerMats = []
+  for (let k = 0; k < sheetLayers; k++) {
+    const t = k / (sheetLayers - 1) // 0 = innermost, 1 = outer face
+    const m = new THREE.MeshStandardMaterial({ map: tex, alphaTest: 0.5, side: THREE.FrontSide, shadowSide: THREE.DoubleSide, roughness: 0.7, metalness: 0 })
+    m.color.setScalar(k === sheetLayers - 1 ? 1 : 0.45 + 0.25 * t)
+    layerMats.push(m)
+    const sheet = new THREE.Mesh(geo, m)
+    sheet.rotation.x = -Math.PI / 2
+    sheet.position.set(x0 + w / 2, 0.001 - sheetDepth * (1 - t), y0 + h / 2)
+    sheet.castShadow = k === sheetLayers - 1
+    sheet.receiveShadow = true
+    face.add(sheet)
+  }
   return face
 }
 
