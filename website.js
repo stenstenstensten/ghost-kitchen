@@ -75,11 +75,12 @@ async function loadRecipe() {
   return null
 }
 
-// ---------- the drop cap: G in the dot alphabet ----------
-function drawDropCap(svg, ch, cw) {
+// ---------- the dot alphabet ----------
+// a letter in the dot alphabet into an <svg>; seed gives each letter its own chamfers and shades
+function drawDotLetter(svg, ch, cw, seed = 999, pad = 0.55) {
   const glyph = pixelFont[ch]
   const rows = glyph.length, cols = glyph[0].length
-  const pad = 0.55 // space round the letter inside its cell, in dots
+  // pad: space round the letter inside its cell, in dots
   svg.setAttribute('viewBox', `${-pad} ${-pad} ${cols + pad * 2} ${rows + pad * 2}`)
   svg.setAttribute('preserveAspectRatio', 'xMidYMid meet')
   let out = ''
@@ -87,7 +88,7 @@ function drawDropCap(svg, ch, cw) {
     for (let c = 0; c < cols; c++) {
       if (glyph[r][c] !== '1') continue
       // white, each dot faintly tinted, as the sketch's text box drop cap
-      const n = 999 * 100 + r * cols + c
+      const n = seed * 100 + r * cols + c
       const col = [cw.main[0], clamp((hash01(n) - 0.5) * 30, 0, 100), clamp(100 + (hash01(n + 7) - 0.5) * 30, 0, 100)]
       const pts = chamferedPts(c + 0.5, r + 0.5, 1, 1, Math.floor(hash01(n + 3) * 4), 0.25 + hash01(n + 5) * 0.3)
       out += `<polygon points="${pts.map((p) => p.join(',')).join(' ')}" fill="${css(col)}"/>`
@@ -243,14 +244,21 @@ root.setProperty('--bg', css(cw.bg))
 root.setProperty('--line', 'rgba(255,255,255,0.75)')
 
 document.getElementById('sketch').src = 'tower-module-dark.html' + (recipe.name !== 'none' ? '?recipe=' + encodeURIComponent(recipe.name) : '')
-drawDropCap(document.getElementById('dropcap'), 'G', cw)
+drawDotLetter(document.getElementById('dropcap'), 'G', cw)
+// HOST / KITCHEN: every letter in the dot alphabet, one per ruled cell
+document.querySelectorAll('.row span').forEach((cell, i) => {
+  const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg')
+  cell.replaceChildren(svg)
+  drawDotLetter(svg, cell.dataset.ch, cw, i * 50 + 7, 0.9)
+})
+// the words' drop cap
+drawDotLetter(document.getElementById('capT'), 'T', cw, 321, 0.7)
 createFoldOven(document.getElementById('oven'), { colourway: cw, transparent: true, spin: true, zoom: false, distance: 3.8 })
 
 function relayout() {
   fitWords()
   drawMarginalia(recipe, cw)
 }
-await document.fonts.load('400 16px "IBM Plex Sans"')
 await document.fonts.load('200 16px "IBM Plex Sans"')
 relayout()
 let timer
