@@ -431,7 +431,11 @@ export function createFoldOven(container, options = {}) {
 
     // the four hot plates on the lid (their own random numbers, so adding
     // them leaves the rest of the oven as it was)
-    if (cutout) f[6].add(buildHotPlates(seeded(seed + 1), mats))
+    if (cutout) f[8].add(buildHotPlates(seeded(seed + 1), mats))
+
+    // stood on its head, so the door hinges at the bottom and grid 8 (the
+    // floor of the net) is the top, carrying the hot plates
+    if (cutout) oven.rotation.z = Math.PI
 
     scene.add(oven)
     setPanels(showPanels)
@@ -450,7 +454,7 @@ export function createFoldOven(container, options = {}) {
     pivots.p2.rotation.x = -a
     pivots.p10.rotation.x = a - (cutout ? (doorOpen * Math.PI) / 180 * fold : 0) // the door, left open
     // lift as the walls hang down, so the cube always stands on the plinth
-    oven.position.y = panelThick + S * Math.sin(a) + 0.001
+    oven.position.y = cutout ? panelThick + 0.001 : panelThick + S * Math.sin(a) + 0.001
   }
 
   function setPanels(on) {
