@@ -166,9 +166,54 @@ function layFlat(mesh, y) {
   return mesh
 }
 
-function buildFace(cell, rand, mats) {
+// the cut-out look: each face is one flat sheet of blue. The modules are
+// painted in the sketch's order onto a canvas: the blue pieces as blue, the
+// dark pieces cut away, so they are holes in the sheet rather than dark
+// slabs stacked on top. The sheet is a single plane, see-through where cut.
+const texPerUnit = 1024
+function buildCutoutFace(shapes, mats) {
   const face = new THREE.Group()
+  let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity
+  for (const sh of shapes) for (const [x, y] of sh.pts) {
+    x0 = Math.min(x0, x); y0 = Math.min(y0, y); x1 = Math.max(x1, x); y1 = Math.max(y1, y)
+  }
+  const w = x1 - x0, h = y1 - y0
+  const canvas = document.createElement('canvas')
+  canvas.width = Math.max(8, Math.ceil(w * texPerUnit))
+  canvas.height = Math.max(8, Math.ceil(h * texPerUnit))
+  const ctx = canvas.getContext('2d')
+  ctx.scale(canvas.width / w, canvas.height / h)
+  ctx.translate(-x0, -y0)
+  const [m0, m1, m2] = mats.main
+  for (const sh of shapes) {
+    ctx.beginPath()
+    sh.pts.forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)))
+    ctx.closePath()
+    if (sh.kind === 'blue') {
+      ctx.globalCompositeOperation = 'source-over'
+      ctx.fillStyle = hsbToColour(m0, Math.min(100, Math.max(0, m1 * (1 + sh.shade[0]))), Math.min(100, Math.max(0, m2 * (1 + sh.shade[1])))).getStyle()
+    } else {
+      ctx.globalCompositeOperation = 'destination-out'
+      ctx.fillStyle = '#000'
+    }
+    ctx.fill()
+  }
+  const tex = new THREE.CanvasTexture(canvas)
+  tex.colorSpace = THREE.SRGBColorSpace
+  tex.anisotropy = 8
+  const mat = new THREE.MeshStandardMaterial({ map: tex, alphaTest: 0.5, side: THREE.DoubleSide, roughness: 0.7, metalness: 0 })
+  const sheet = new THREE.Mesh(new THREE.PlaneGeometry(w, h), mat)
+  sheet.rotation.x = -Math.PI / 2
+  sheet.position.set(x0 + w / 2, 0.001, y0 + h / 2)
+  sheet.castShadow = sheet.receiveShadow = true
+  face.add(sheet)
+  return face
+}
+
+function buildFace(cell, rand, mats) {
   const shapes = makeFaceShapes(cell, rand)
+  if (mats.cutout) return buildCutoutFace(shapes, mats)
+  const face = new THREE.Group()
   const isFlap = typeof cell === 'string'
 
   // the face plate: a square frame with its centre open, so you can see
@@ -248,7 +293,9 @@ export function createFoldOven(container, options = {}) {
   let oven = null
   let pivots = null
   let fold = options.fold ?? 1 // shown already folded
-  let showPanels = options.panels ?? true
+  // cutout (default): flat blue sheets with the dark pieces cut away; false = the stacked slabs
+  const cutout = options.cutout ?? true
+  let showPanels = options.panels ?? !cutout
   let flapAngle = options.flapAngle ?? -90 // degrees: -90 = folded in (default), 0 = straight out, + = bent outward
   let flapPivots = []
 
@@ -257,7 +304,7 @@ export function createFoldOven(container, options = {}) {
       scene.remove(oven)
       oven.traverse((o) => {
         if (o.geometry) o.geometry.dispose()
-        if (o.material) o.material.dispose()
+        if (o.material) { o.material.map?.dispose(); o.material.dispose() }
       })
     }
     const bg = colourway.bg
@@ -266,6 +313,7 @@ export function createFoldOven(container, options = {}) {
       main: colourway.main,
       panel: new THREE.MeshStandardMaterial({ color: hsbToColour(bg[0], bg[1], bg[2] * 1.6), roughness: 0.85 }),
       gap: new THREE.MeshStandardMaterial({ color: hsbToColour(bg[0], bg[1], bg[2]), roughness: 0.85 }),
+      cutout,
     }
 
     const rand = seeded(seed)
