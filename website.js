@@ -79,11 +79,12 @@ async function loadRecipe() {
 // a letter in the dot alphabet into an <svg>; seed gives each letter its own chamfers and shades
 // tone: 'white' (faintly tinted whites, as the sketch's text box) or 'blue'
 // (shades of the recipe's blue, as the sketch's towers)
+// pad: space round the letter, in dots — one number, or [sideways, up-and-down]
 function drawDotLetter(svg, ch, cw, seed = 999, pad = 0.55, tone = 'white') {
+  const [px, py] = Array.isArray(pad) ? pad : [pad, pad]
   const glyph = pixelFont[ch]
   const rows = glyph.length, cols = glyph[0].length
-  // pad: space round the letter inside its cell, in dots
-  svg.setAttribute('viewBox', `${-pad} ${-pad} ${cols + pad * 2} ${rows + pad * 2}`)
+  svg.setAttribute('viewBox', `${-px} ${-py} ${cols + px * 2} ${rows + py * 2}`)
   svg.setAttribute('preserveAspectRatio', 'xMidYMid meet')
   let out = ''
   for (let r = 0; r < rows; r++) {
@@ -226,7 +227,9 @@ root.setProperty('--line', 'rgba(255,255,255,0.75)')
 root.setProperty('--blue', css(cw.main))
 
 document.getElementById('sketch').src = 'tower-module-dark.html' + (recipe.name !== 'none' ? '?recipe=' + encodeURIComponent(recipe.name) : '')
-drawDotLetter(document.getElementById('dropcap'), 'G', cw, 999, 0.55, 'blue')
+// the G runs from the top of HOST to the foot of KITCHEN: its cell is two rows
+// tall, and each row's letter sits 0.9 dots in from its 5.8-dot-tall cell
+drawDotLetter(document.getElementById('dropcap'), 'G', cw, 999, [0.2, 0.367], 'blue')
 // HOST / KITCHEN: every letter in the dot alphabet, one per ruled cell
 document.querySelectorAll('.row span').forEach((cell, i) => {
   const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg')
@@ -266,7 +269,7 @@ const towelMissing = () => {
 towelImg.addEventListener('error', towelMissing)
 if (towelImg.complete && !towelImg.naturalWidth) towelMissing()
 // the words' drop cap
-drawDotLetter(document.getElementById('capT'), 'T', cw, 321, 0.7)
+drawDotLetter(document.getElementById('capT'), 'T', cw, 321, 0)
 createFoldOven(document.getElementById('oven'), { colourway: cw, transparent: true, spin: true, zoom: false, distance: 3.8 })
 
 function relayout() {

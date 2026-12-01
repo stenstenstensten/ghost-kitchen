@@ -40,7 +40,7 @@ body { font-family: 'Inter', sans-serif; position: relative; }
   grid-template-areas: 'title title' 'text text';
   row-gap: var(--b);
   /* --tw: the title's letter rows' width; --rowH: one letter row's height */
-  --gw: 20cqw;
+  --gw: 20.5cqw; /* wide enough for the G to stand the full height of both rows */
   --tw: calc(100cqw - var(--gw));
   --rowH: calc(var(--tw) / 7 * 1.25);
 }
@@ -85,8 +85,10 @@ body { font-family: 'Inter', sans-serif; position: relative; }
 .site-link { color: var(--blue); text-decoration: none; }
 .shout-word svg { display: inline-block; height: 0.78em; vertical-align: -0.02em; margin: 0 0.05em; }
 
-/* the words' drop cap: T in the dot alphabet, in a ruled box 3 lines deep */
-.cap { position: relative; float: left; width: 3em; height: 3.96em; margin: 0.2em 0.6em 0 0; border: 1px solid var(--line); }
+/* the words' drop cap: T in the dot alphabet, from the cap height of the
+   first line to the baseline of the third (Inter: baseline 1.024em down a
+   1.32em line, capitals 0.727em tall) */
+.cap { position: relative; float: left; width: 2.525em; height: 3.367em; margin: 0.297em 0.45em 0 0; }
 /* dot letters fill their cell exactly, whatever the cell's shape */
 .row svg, .g svg, .cap svg { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
 .hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
