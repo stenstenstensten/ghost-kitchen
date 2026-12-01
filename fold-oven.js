@@ -236,26 +236,13 @@ function addSheet(parent, sheet, ya = sheet.y0, yb = sheet.y0 + sheet.h, shiftZ 
   }
 }
 
-// the oven door: the front face's top band stays put, the rest swings open
-// on a hinge along its bottom edge (the floor end once folded)
-const doorCell = 10
-const doorTop = -S / 2 + S * 0.2 // the band above this stays
+// the oven door: one of the cross's faces (grid 10) left partly unfolded,
+// swung this far open on its own fold line, to hint at the fold-up
 const doorOpen = 30 // degrees
 
-function buildCutoutFace(shapes, mats, cell) {
+function buildCutoutFace(shapes, mats) {
   const face = new THREE.Group()
-  const sheet = paintSheet(shapes, mats)
-  if (cell !== doorCell) {
-    addSheet(face, sheet)
-    return face
-  }
-  addSheet(face, sheet, sheet.y0, doorTop)
-  const hinge = new THREE.Group()
-  hinge.position.z = S / 2
-  hinge.rotation.x = (doorOpen * Math.PI) / 180 // outward
-  addSheet(hinge, sheet, doorTop, sheet.y0 + sheet.h, -S / 2)
-  face.add(hinge)
-  face.userData.door = hinge
+  addSheet(face, paintSheet(shapes, mats))
   return face
 }
 
@@ -310,7 +297,7 @@ function buildHotPlates(rand, mats) {
 
 function buildFace(cell, rand, mats) {
   const shapes = makeFaceShapes(cell, rand)
-  if (mats.cutout) return buildCutoutFace(shapes, mats, cell)
+  if (mats.cutout) return buildCutoutFace(shapes, mats)
   const face = new THREE.Group()
   const isFlap = typeof cell === 'string'
 
@@ -461,7 +448,7 @@ export function createFoldOven(container, options = {}) {
     // grid 8 starts folding a little later, so the lid closes last
     pivots.p8.rotation.z = -(Math.PI / 2) * Math.min(1, Math.max(0, fold * 1.25 - 0.25))
     pivots.p2.rotation.x = -a
-    pivots.p10.rotation.x = a
+    pivots.p10.rotation.x = a - (cutout ? (doorOpen * Math.PI) / 180 * fold : 0) // the door, left open
     // lift as the walls hang down, so the cube always stands on the plinth
     oven.position.y = panelThick + S * Math.sin(a) + 0.001
   }
