@@ -223,7 +223,7 @@ const cw = colourways.find((c) => c.name === recipe.colourway) || colourways[1]
 const root = document.documentElement.style
 root.setProperty('--bg', css(cw.bg))
 root.setProperty('--line', 'rgba(255,255,255,0.75)')
-root.setProperty('--accent', css(cw.accent)) // the slugs' core colour in the sketch
+root.setProperty('--blue', css(cw.main))
 
 document.getElementById('sketch').src = 'tower-module-dark.html' + (recipe.name !== 'none' ? '?recipe=' + encodeURIComponent(recipe.name) : '')
 drawDotLetter(document.getElementById('dropcap'), 'G', cw, 999, 0.55, 'blue')
@@ -233,8 +233,9 @@ document.querySelectorAll('.row span').forEach((cell, i) => {
   cell.replaceChildren(svg)
   drawDotLetter(svg, cell.dataset.ch, cw, i * 50 + 7, 0.9, 'blue')
 })
-// TEST: the shouted sentence in the dot alphabet, one small letter per
-// character, words kept whole so lines only break between them
+// small dot-alphabet text, one letter per character, words kept whole so
+// lines only break between them: the shouted sentence (TEST, in whites) and
+// the link to xsten.art (data-tone="blue")
 document.querySelectorAll('.shout').forEach((el) => {
   const words = el.textContent.split(' ')
   el.setAttribute('aria-label', el.textContent)
@@ -249,7 +250,7 @@ document.querySelectorAll('.shout').forEach((el) => {
       const g = pixelFont[ch]
       svg.style.width = (0.78 * g[0].length) / g.length + 'em' // keeps each letter's own shape
       w.append(svg)
-      drawDotLetter(svg, ch, cw, 500 + wi * 20 + ci, 0.12)
+      drawDotLetter(svg, ch, cw, 500 + wi * 20 + ci, 0.12, el.dataset.tone || 'white')
     })
     el.append(w)
     if (wi < words.length - 1) el.append(' ')

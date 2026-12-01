@@ -47,15 +47,13 @@ body { font-family: 'Inter', sans-serif; position: relative; }
 
 .title { grid-area: title; display: flex; margin: 0; font-weight: 200; }
 
-/* the drop cap: G in the sketch's dot alphabet, in its own ruled cell */
-.g { flex: none; width: var(--gw); height: calc(var(--rowH) * 2); border: 1px solid var(--line); border-right: 0; display: block; position: relative; }
+/* the drop cap: G in the sketch's dot alphabet, in its own cell */
+.g { flex: none; width: var(--gw); height: calc(var(--rowH) * 2); display: block; position: relative; }
 
-/* HOST over KITCHEN, one letter per cell, as the sketch's letter grid */
-.rows { flex: none; width: var(--tw); display: flex; flex-direction: column; border: 1px solid var(--line); }
+/* HOST over KITCHEN, one letter per cell, as the sketch's letter grid (unruled) */
+.rows { flex: none; width: var(--tw); display: flex; flex-direction: column; }
 .row { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; height: var(--rowH); }
-.row + .row { border-top: 1px solid var(--line); }
-.row span { display: block; position: relative; min-width: 0; border-left: 1px solid var(--line); }
-.row span:first-child { border-left: 0; }
+.row span { display: block; position: relative; min-width: 0; }
 
 /* the words: sized by website.js to fill whatever room is left */
 .text { grid-area: text; overflow: hidden; min-height: 0; }
@@ -83,6 +81,8 @@ body { font-family: 'Inter', sans-serif; position: relative; }
 
 /* TEST: the shouted sentence in the dot alphabet */
 .shout-word { white-space: nowrap; }
+/* the link to xsten.art: the same small dot letters, in the recipe's blue */
+.site-link { color: var(--blue); text-decoration: none; }
 .shout-word svg { display: inline-block; height: 0.78em; vertical-align: -0.02em; margin: 0 0.05em; }
 
 /* the words' drop cap: T in the dot alphabet, in a ruled box 3 lines deep */
@@ -101,7 +101,7 @@ body { font-family: 'Inter', sans-serif; position: relative; }
     --tw: 100cqw;
   }
   .title { display: contents; }
-  .g { grid-area: g; width: 30cqw; height: 37cqw; border-right: 1px solid var(--line); align-self: end; }
+  .g { grid-area: g; width: 30cqw; height: 37cqw; align-self: end; }
   .rows { grid-area: title; }
   .text { display: contents; }
   .oven { grid-area: oven; float: none; margin: 0; width: 42cqw; height: 42cqw; justify-self: end; align-self: start; }
