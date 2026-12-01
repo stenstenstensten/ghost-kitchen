@@ -172,14 +172,15 @@ function drawMarginalia(recipe, cw) {
   const clear = b * 0.25
   for (const box of keepOut) ctx.clearRect(box.x - clear, box.y - clear, box.w + clear * 2, box.h + clear * 2)
 
-  // slugs: chains of little pills, as the sketch's outlines read close up —
-  // each pill black edged, a fine light ring, dark inside, an accent core —
-  // laid end to end, each one overlapping the last
-  const pw = b * 0.45 // pill thickness
-  const pl = pw * 3 // pill length
-  function pill(x0, y0, x1, y1) {
+  // slugs, as the sketch's outlines read close up: fat little pills (black
+  // edge, fine light ring, dark inside, a thick accent core), linked into
+  // chains like sausages and gathered into bunches like grapes, each pill
+  // overlapping the one drawn before it
+  const pw = b * 0.4 // pill thickness
+  function pill([x0, y0, x1, y1]) {
     ctx.lineCap = 'round'
-    for (const [wid, col] of [[pw, 'rgb(0,0,0)'], [pw * 0.8, 'rgba(225,225,230,0.9)'], [pw * 0.62, 'rgb(12,12,14)'], [pw * 0.28, css(cw.accent)]]) {
+    const layers = [[pw, 'rgb(0,0,0)'], [pw * 0.84, 'rgba(225,225,232,0.95)'], [pw * 0.68, 'rgb(10,10,12)'], [pw * 0.34, css(cw.accent)]]
+    for (const [wid, col] of layers) {
       ctx.beginPath()
       ctx.moveTo(x0, y0)
       ctx.lineTo(x1, y1)
@@ -188,47 +189,75 @@ function drawMarginalia(recipe, cw) {
       ctx.stroke()
     }
   }
-  // a chain of n pills starting at (x, y) heading a, turning up to 'turn'
-  // per pill; returns the pills so they can be checked before drawing
-  function chain(x, y, a, n, turn) {
+  // sausages: n links end to end, zig-zagging by 'zig' either side of the
+  // heading, which drifts by up to 'turn' per link
+  function sausages(x, y, a, n, zig, turn) {
     const pills = []
     for (let i = 0; i < n; i++) {
-      const x1 = x + Math.cos(a) * pl, y1 = y + Math.sin(a) * pl
+      const L = pw * R(1.0, 1.6) // centre-line length; with the round ends a link is 2-2.6x as long as it is fat
+      const h = a + (i % 2 ? zig : -zig) * R(0.6, 1.2)
+      const x1 = x + Math.cos(h) * L, y1 = y + Math.sin(h) * L
       pills.push([x, y, x1, y1])
-      x = x + Math.cos(a) * pl * 0.78
-      y = y + Math.sin(a) * pl * 0.78
+      // next link starts a little back from this one's end, so they overlap
+      x = x1 - Math.cos(h) * pw * 0.25
+      y = y1 - Math.sin(h) * pw * 0.25
       a += R(-turn, turn)
     }
     return pills
   }
-  const chainBox = (pills) => {
+  // grapes: a bunch of short pills fanned out from a stalk at (x, y),
+  // hanging in direction a; drawn back to front so the front ones overlap
+  function grapes(x, y, a, n) {
+    const pills = []
+    for (let i = 0; i < n; i++) {
+      const d = pw * R(0.3, 1.6) // how far down the bunch
+      const sideways = pw * R(-0.9, 0.9) * (0.4 + d / (pw * 1.6))
+      const cx = x + Math.cos(a) * d - Math.sin(a) * sideways
+      const cy = y + Math.sin(a) * d + Math.cos(a) * sideways
+      const h = a + R(-1.3, 1.3)
+      const L = pw * R(0.2, 0.9) // short: nearly round
+      pills.push([cx - (Math.cos(h) * L) / 2, cy - (Math.sin(h) * L) / 2, cx + (Math.cos(h) * L) / 2, cy + (Math.sin(h) * L) / 2])
+    }
+    return pills
+  }
+  const boxOf = (pills) => {
     const xs = pills.flatMap((p) => [p[0], p[2]]), ys = pills.flatMap((p) => [p[1], p[3]])
-    const x = Math.min(...xs) - pw, y = Math.min(...ys) - pw
-    return { x, y, w: Math.max(...xs) + pw - x, h: Math.max(...ys) + pw - y }
+    const x = Math.min(...xs) - pw / 2, y = Math.min(...ys) - pw / 2
+    return { x, y, w: Math.max(...xs) + pw / 2 - x, h: Math.max(...ys) + pw / 2 - y }
+  }
+  const overlaps = (a, o) => a.x < o.x + o.w && a.x + a.w > o.x && a.y < o.y + o.h && a.y + a.h > o.y
+  // draws a group of pills if it stays on the page and off every box
+  function tryDraw(pills, avoidPlaced) {
+    const bx = boxOf(pills)
+    if (bx.x < 1 || bx.y < 1 || bx.x + bx.w > W - 1 || bx.y + bx.h > H - 1) return false
+    if (keepOut.some((o) => overlaps(bx, o))) return false
+    if (avoidPlaced && placed.some((o) => overlaps(bx, o))) return false
+    pills.forEach(pill)
+    placed.push(bx)
+    return true
   }
 
-  // 1. chains hugging the edges of things, as they hug the shapes in the sketch
+  // 1. sausage chains hugging the edges of things, as the outlines hug the
+  // shapes in the sketch, some with a bunch of grapes hanging off the end
   for (const box of keepOut) {
-    const runs = 1 + Math.floor(rand() * 2)
-    for (let r = 0; r < runs; r++) {
-      const off = clear + pw * 0.6
-      const side = Math.floor(rand() * 4)
+    for (let side = 0; side < 4; side++) {
+      if (rand() > 0.75) continue
+      const off = clear + pw * 0.5
       const edge = side % 2 ? box.h : box.w
-      const n = Math.max(2, Math.round((edge * R(0.15, 0.45)) / (pl * 0.78)))
-      const along = edge * R(0.05, 0.7)
-      let x, y, a
-      if (side === 0) [x, y, a] = [box.x + along, box.y - off, 0]
-      else if (side === 2) [x, y, a] = [box.x + along, box.y + box.h + off, 0]
-      else if (side === 1) [x, y, a] = [box.x + box.w + off, box.y + along, Math.PI / 2]
-      else [x, y, a] = [box.x - off, box.y + along, Math.PI / 2]
-      const pills = chain(x, y, a, n, 0.06)
-      // keep a run within the page
-      if (pills.some(([x0, y0, x1, y1]) => Math.min(x0, x1) < pw || Math.min(y0, y1) < pw || Math.max(x0, x1) > W - pw || Math.max(y0, y1) > H - pw)) continue
-      // and clear of every box, its own included, so it never drifts onto the words
-      const cb = chainBox(pills)
-      if (keepOut.some((o) => cb.x < o.x + o.w && cb.x + cb.w > o.x && cb.y < o.y + o.h && cb.y + cb.h > o.y)) continue
-      pills.forEach((p) => pill(...p))
-      placed.push(cb)
+      const span = edge * R(0.25, 0.7)
+      const n = Math.max(2, Math.round(span / (pw * 1.1)))
+      const along = (edge - span) * rand()
+      let x, y, a, out
+      if (side === 0) [x, y, a, out] = [box.x + along, box.y - off, 0, -Math.PI / 2]
+      else if (side === 2) [x, y, a, out] = [box.x + along, box.y + box.h + off, 0, Math.PI / 2]
+      else if (side === 1) [x, y, a, out] = [box.x + box.w + off, box.y + along, Math.PI / 2, 0]
+      else [x, y, a, out] = [box.x - off, box.y + along, Math.PI / 2, Math.PI]
+      const pills = sausages(x, y, a, n, 0.3, 0.04)
+      if (!tryDraw(pills, false)) continue
+      if (rand() < 0.5) {
+        const [, , ex, ey] = pills[pills.length - 1]
+        tryDraw(grapes(ex + Math.cos(out) * pw * 0.4, ey + Math.sin(out) * pw * 0.4, out + R(-0.4, 0.4), 5 + Math.floor(rand() * 5)), false)
+      }
     }
   }
 
@@ -266,14 +295,11 @@ function drawMarginalia(recipe, cw) {
     }
   }
 
-  // 3. loose chains wandering in what's left
-  for (let n = 0, t = 0; n < 22 && t < 6000; t++) {
-    const pills = chain(R(0, W), R(0, H), R(0, Math.PI * 2), 2 + Math.floor(rand() * 4), 0.9)
-    const box = chainBox(pills)
-    if (hits(box.x, box.y, box.w, box.h, b * 0.15)) continue
-    placed.push(box)
-    pills.forEach((p) => pill(...p))
-    n++
+  // 3. loose sausages and bunches of grapes in what's left
+  for (let n = 0, t = 0; n < 40 && t < 10000; t++) {
+    const x = R(0, W), y = R(0, H), a = R(0, Math.PI * 2)
+    const pills = rand() < 0.7 ? sausages(x, y, a, 3 + Math.floor(rand() * 6), 0.35, 0.4) : grapes(x, y, a, 5 + Math.floor(rand() * 4))
+    if (tryDraw(pills, true)) n++
   }
 }
 
