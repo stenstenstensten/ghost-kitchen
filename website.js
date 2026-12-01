@@ -176,7 +176,7 @@ function drawMarginalia(recipe, cw) {
   // edge, fine light ring, dark inside, an accent core), packed tight and
   // overlapping, two or three abreast, so together they make one chain;
   // and bunches of them, like grapes
-  const pw = b * 0.26 // one pill's thickness
+  const pw = b * 0.13 // one pill's thickness
   function pill([x0, y0, x1, y1, w = pw]) {
     ctx.lineCap = 'round'
     const layers = [[w, 'rgb(0,0,0)'], [w * 0.82, 'rgba(225,225,232,0.95)'], [w * 0.66, 'rgb(10,10,12)'], [w * 0.36, css(cw.accent)]]
