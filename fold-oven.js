@@ -11,6 +11,7 @@
 
 import * as THREE from 'three'
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
+import polygonClipping from 'https://cdn.jsdelivr.net/npm/polygon-clipping@0.15.7/+esm'
 
 // the same 12 blues as darkColourways in tower-module-portrait.js
 export const colourways = [
@@ -166,73 +167,60 @@ function layFlat(mesh, y) {
   return mesh
 }
 
-// the cut-out look: each face is one flat sheet of blue. The modules are
-// painted in the sketch's order onto a canvas: the blue pieces as blue, the
-// dark pieces cut away, so they are holes in the sheet rather than dark
-// slabs stacked on top. The sheet is a single plane, see-through where cut.
-const texPerUnit = 1024
+// the cut-out look, drawn flat like a vector drawing (no lighting or
+// shading): each face is one sheet of blue with the dark pieces cut out as
+// holes, not stacked on top. The modules are worked out as exact outlines,
+// in the sketch's drawing order: each blue piece keeps only the part that no
+// later piece (blue or dark) covers, and the dark pieces are simply holes.
+// Each visible part is then given a little thickness: its face in its own
+// flat colour, its cut edges in one darker flat blue.
 const sheetDepth = 0.03 // how thick each sheet is
-const sheetLayers = 16
-// paints shapes in order onto one canvas: blue pieces (or any piece with
-// its own colour) filled, dark pieces cut away
-function paintSheet(shapes, mats) {
-  let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity
-  for (const sh of shapes) for (const [x, y] of sh.pts) {
-    x0 = Math.min(x0, x); y0 = Math.min(y0, y); x1 = Math.max(x1, x); y1 = Math.max(y1, y)
-  }
-  const w = x1 - x0, h = y1 - y0
-  const canvas = document.createElement('canvas')
-  canvas.width = Math.max(8, Math.ceil(w * texPerUnit))
-  canvas.height = Math.max(8, Math.ceil(h * texPerUnit))
-  const ctx = canvas.getContext('2d')
-  ctx.scale(canvas.width / w, canvas.height / h)
-  ctx.translate(-x0, -y0)
-  const [m0, m1, m2] = mats.main
-  for (const sh of shapes) {
-    ctx.beginPath()
-    sh.pts.forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)))
-    ctx.closePath()
-    if (sh.colour) {
-      ctx.globalCompositeOperation = 'source-over'
-      ctx.fillStyle = sh.colour
-    } else if (sh.kind === 'blue') {
-      ctx.globalCompositeOperation = 'source-over'
-      ctx.fillStyle = hsbToColour(m0, Math.min(100, Math.max(0, m1 * (1 + sh.shade[0]))), Math.min(100, Math.max(0, m2 * (1 + sh.shade[1])))).getStyle()
-    } else {
-      ctx.globalCompositeOperation = 'destination-out'
-      ctx.fillStyle = '#000'
+
+const ring = (pts) => pts.map(([x, y]) => [x, y])
+function visibleParts(shapes) {
+  // from the last piece drawn back to the first, keeping what's covered so far
+  const parts = []
+  let cover = []
+  for (let i = shapes.length - 1; i >= 0; i--) {
+    const poly = [ring(shapes[i].pts)]
+    try {
+      if (shapes[i].kind !== 'gap') {
+        const vis = cover.length ? polygonClipping.difference(poly, cover) : [poly]
+        if (vis.length) parts.push({ shape: shapes[i], polys: vis })
+      }
+      cover = cover.length ? polygonClipping.union(cover, poly) : [poly]
+    } catch (e) {
+      // a rare sliver the clipper can't handle: leave it out
     }
-    ctx.fill()
   }
-  const tex = new THREE.CanvasTexture(canvas)
-  tex.colorSpace = THREE.SRGBColorSpace
-  tex.anisotropy = 8
-  return { tex, x0, y0, w, h }
+  return parts.reverse()
 }
 
-// adds the painted sheet (or the band of it between 2D y = ya and yb) to
-// parent, as a stack of thin layers: the outer one at full colour and the
-// ones under it darker, so the cut edges read as solid walls. Only the
-// outside of each sheet is drawn: through the holes you see past the far
-// side of the oven rather than the inside of its walls, so it looks as busy
-// as the flat drawing, not twice as busy. shiftZ moves it (for hinging);
-// lift raises it off the face.
-function addSheet(parent, sheet, ya = sheet.y0, yb = sheet.y0 + sheet.h, shiftZ = 0, lift = 0) {
-  const { tex, x0, y0, w, h } = sheet
-  const geo = new THREE.PlaneGeometry(w, yb - ya)
-  const va = 1 - (ya - y0) / h, vb = 1 - (yb - y0) / h
-  const uv = geo.attributes.uv
-  for (let i = 0; i < uv.count; i++) uv.setY(i, vb + uv.getY(i) * (va - vb))
-  for (let k = 0; k < sheetLayers; k++) {
-    const t = k / (sheetLayers - 1) // 0 = innermost, 1 = outer face
-    const m = new THREE.MeshStandardMaterial({ map: tex, alphaTest: 0.5, side: THREE.FrontSide, shadowSide: THREE.DoubleSide, roughness: 0.7, metalness: 0 })
-    m.color.setScalar(k === sheetLayers - 1 ? 1 : 0.45 + 0.25 * t)
-    const mesh = new THREE.Mesh(geo, m)
-    mesh.rotation.x = -Math.PI / 2
-    mesh.position.set(x0 + w / 2, lift + 0.001 - sheetDepth * (1 - t), (ya + yb) / 2 + shiftZ)
-    mesh.castShadow = k === sheetLayers - 1
-    mesh.receiveShadow = true
-    parent.add(mesh)
+function partColour(sh, mats) {
+  if (sh.colour) return sh.colour
+  const [m0, m1, m2] = mats.main
+  return hsbToColour(m0, Math.min(100, Math.max(0, m1 * (1 + sh.shade[0]))), Math.min(100, Math.max(0, m2 * (1 + sh.shade[1]))))
+}
+
+// adds the visible parts of shapes to parent as flat-coloured solids,
+// their outer face at height lift
+function addSheet(parent, shapes, mats, lift = 0) {
+  for (const { shape, polys } of visibleParts(shapes)) {
+    const cap = new THREE.MeshBasicMaterial({ color: partColour(shape, mats) })
+    for (const [outer, ...holes] of polys) {
+      const sh = toShape(outer.slice(0, -1))
+      for (const hole of holes) sh.holes.push(new THREE.Path(hole.slice(0, -1).map(([x, y]) => new THREE.Vector2(x, -y))))
+      const geo = new THREE.ExtrudeGeometry(sh, { depth: sheetDepth, bevelEnabled: false })
+      // keep only the outer face: the inner one would show through the
+      // holes from the far side of the oven
+      const lids = geo.groups[0]
+      lids.count /= 2
+      lids.start += lids.count
+      const mesh = new THREE.Mesh(geo, [cap, mats.edge])
+      mesh.rotation.x = -Math.PI / 2
+      mesh.position.y = lift - sheetDepth
+      parent.add(mesh)
+    }
   }
 }
 
@@ -242,7 +230,7 @@ const doorOpen = 30 // degrees
 
 function buildCutoutFace(shapes, mats) {
   const face = new THREE.Group()
-  addSheet(face, paintSheet(shapes, mats))
+  addSheet(face, shapes, mats)
   return face
 }
 
@@ -273,7 +261,7 @@ function baubleShapes(cx, cy, w, h, palette, rand) {
   for (let level = 0; level < 7; level++) {
     const pts = notchPts(cw, ch).map(([x, y]) => [cx + ox + x, cy + oy + y])
     if (level % 2 === 1) shapes.push({ pts, kind: 'gap' })
-    else shapes.push({ pts, colour: hsbToColour(...palette[(level / 2) % 3]).getStyle() })
+    else shapes.push({ pts, colour: hsbToColour(...palette[(level / 2) % 3]) })
     cw = w * R(0.1, 0.6)
     ch = h * R(0.1, 0.6)
     const [dx, dy] = [[1, 0], [-1, 0], [0, 1], [0, -1]][Math.floor(rand() * 4)]
@@ -290,7 +278,7 @@ function buildHotPlates(rand, mats) {
   spots.forEach(([sx, sy], i) => {
     const w = S * (0.17 + rand() * 0.06), h = w * (0.85 + rand() * 0.3)
     const cx = sx * S * 0.2, cy = sy * S * 0.2
-    addSheet(plates, paintSheet(baubleShapes(cx, cy, w, h, baublePalettes[picks[i]], rand), mats), undefined, undefined, 0, sheetDepth * 0.6)
+    addSheet(plates, baubleShapes(cx, cy, w, h, baublePalettes[picks[i]], rand), mats, sheetDepth * 0.6)
   })
   return plates
 }
@@ -346,7 +334,7 @@ export function createFoldOven(container, options = {}) {
   // distance (camera distance; smaller = the oven fills more of the frame)
   const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: !!options.transparent })
   renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2))
-  renderer.shadowMap.enabled = true
+  renderer.shadowMap.enabled = !(options.cutout ?? true) // the flat look has no shading
   renderer.shadowMap.type = THREE.PCFSoftShadowMap
   container.appendChild(renderer.domElement)
 
@@ -393,7 +381,7 @@ export function createFoldOven(container, options = {}) {
       scene.remove(oven)
       oven.traverse((o) => {
         if (o.geometry) o.geometry.dispose()
-        if (o.material) { o.material.map?.dispose(); o.material.dispose() }
+        for (const m of [o.material || []].flat()) m.dispose()
       })
     }
     const bg = colourway.bg
@@ -403,6 +391,8 @@ export function createFoldOven(container, options = {}) {
       panel: new THREE.MeshStandardMaterial({ color: hsbToColour(bg[0], bg[1], bg[2] * 1.6), roughness: 0.85 }),
       gap: new THREE.MeshStandardMaterial({ color: hsbToColour(bg[0], bg[1], bg[2]), roughness: 0.85 }),
       cutout,
+      // the cut edges of every sheet: one darker flat blue
+      edge: new THREE.MeshBasicMaterial({ color: hsbToColour(colourway.main[0], Math.min(100, colourway.main[1] * 1.1), colourway.main[2] * 0.5) }),
     }
 
     const rand = seeded(seed)
