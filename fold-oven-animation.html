@@ -1,0 +1,111 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <!-- Ghost Kitchen 3D oven, folding up: a little stand-alone animation on a
+       loop. The cross lies flat, its sides wrap up into the oven, the door
+       shuts, the whole thing turns once round, then it opens out flat again.
+       ?colour=Cobalt picks one of the 12 blues (otherwise random);
+       ?seed=123 keeps the same oven. Drag to look around. -->
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>GHOST KITCHEN oven</title>
+  <style>
+    html, body { margin: 0; height: 100%; overflow: hidden; background: #0e1016; }
+    #oven { position: fixed; inset: 0; }
+  </style>
+  <script type="importmap">
+    { "imports": {
+      "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+      "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+    } }
+  </script>
+</head>
+<body>
+  <div id="oven"></div>
+  <script type="module">
+    import * as THREE from 'three'
+    import { createFoldOven, colourways } from './fold-oven.js'
+
+    const q = new URLSearchParams(location.search)
+    const colourway = colourways.find((c) => c.name.toLowerCase() === (q.get('colour') || '').toLowerCase())
+      || colourways[Math.floor(Math.random() * colourways.length)]
+    // the recipe blue's dark background, [hue, saturation, brightness] -> css
+    const hsb = ([h, s, v]) => {
+      s /= 100; v /= 100
+      const f = (n) => { const k = (n + h / 60) % 6; return Math.round(255 * (v - v * s * Math.max(0, Math.min(k, 4 - k, 1)))) }
+      return `rgb(${f(5)}, ${f(3)}, ${f(1)})`
+    }
+    document.body.style.background = hsb(colourway.bg)
+
+    const oven = createFoldOven(document.getElementById('oven'), {
+      colourway,
+      seed: q.get('seed') ? Number(q.get('seed')) : undefined,
+      transparent: true,
+      zoom: false,
+      fold: 0,
+    })
+    const { camera, controls } = oven
+
+    // the beats, in seconds
+    const beats = [
+      ['flat', 1.2],
+      ['fold', 3.6], // the sides wrap up round the middle, the lid last
+      ['pause', 0.5],
+      ['shut', 1.2], // the door closes
+      ['pause', 0.5],
+      ['spin', 4.5], // one full turn
+      ['pause', 1.0],
+      ['open', 1.0], // the door opens again
+      ['unfold', 2.6], // and it all lies back down flat
+    ]
+    const total = beats.reduce((t, [, d]) => t + d, 0)
+    const ease = (t) => t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2
+    const mix = (a, b, t) => a + (b - a) * t
+
+    // the camera eases from framing the flat cross to framing the oven
+    // (further back on a tall, narrow screen, so the cross's width still fits)
+    let netCentre = new THREE.Vector3()
+    const view = (t) => {
+      const target = new THREE.Vector3(mix(netCentre.x, 0, t), mix(0, 0.5, t), mix(netCentre.z, 0, t))
+      const dir = camera.position.clone().sub(controls.target).normalize()
+      const narrow = Math.max(1, 1 / camera.aspect)
+      controls.target.copy(target)
+      camera.position.copy(target).addScaledVector(dir, mix(7.2, 4.6, t) * narrow)
+    }
+    // start looking down at the flat cross from above and to one side
+    camera.position.set(2.2, 4.2, 3.2)
+    // the middle of the flat cross, measured from the oven itself
+    oven.setFold(0)
+    oven.setFlapAngle(0)
+    new THREE.Box3().setFromObject(oven.scene).getCenter(netCentre)
+    view(0)
+
+    const doorOpen = 30
+    let start = performance.now()
+    function frame(now) {
+      let t = ((now - start) / 1000) % total
+      let i = 0
+      while (t > beats[i][1]) t -= beats[i++][1]
+      const [beat, dur] = beats[i]
+      const k = ease(Math.min(1, t / dur))
+
+      let fold = 1, door = 0, spin = 0, flaps = -90
+      if (beat === 'flat' && i === 0) { fold = 0; door = doorOpen; flaps = 0 }
+      else if (beat === 'fold') { fold = k; door = doorOpen; flaps = -90 * k }
+      else if (i === 2) { door = doorOpen }
+      else if (beat === 'shut') { door = mix(doorOpen, 0, k) }
+      else if (beat === 'spin') { spin = Math.PI * 2 * k }
+      else if (beat === 'open') { door = mix(0, doorOpen, k) }
+      else if (beat === 'unfold') { fold = 1 - k; door = doorOpen; flaps = -90 * (1 - k) }
+
+      oven.setDoor(door)
+      oven.setFold(fold)
+      oven.setFlapAngle(flaps)
+      oven.setSpin(spin)
+      view(fold)
+      requestAnimationFrame(frame)
+    }
+    requestAnimationFrame(frame)
+  </script>
+</body>
+</html>

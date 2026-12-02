@@ -393,6 +393,9 @@ export function createFoldOven(container, options = {}) {
   let showPanels = options.panels ?? !cutout
   let flapAngle = options.flapAngle ?? -90 // degrees: -90 = folded in (default), 0 = straight out, + = bent outward
   let flapPivots = []
+  let doorFlapPivots = []
+  let doorAngle = doorOpen // degrees the door stands open (0 = shut)
+  let spin = 0 // turn about the upright axis, radians
 
   function build() {
     if (oven) {
@@ -435,6 +438,7 @@ export function createFoldOven(container, options = {}) {
     // edges, folded in at right angles, so they'd slot inside the side walls
     // (grids 5 and 7) if the door were shut.
     flapPivots = []
+    doorFlapPivots = []
     // hinged a hair inside the edge, so once folded in a flap sits just
     // inside the neighbouring face instead of in the same plane (flicker)
     const e = S / 2 - 0.012
@@ -450,9 +454,10 @@ export function createFoldOven(container, options = {}) {
           turned.rotation.y = -dir * Math.PI / 2 // now growing out past the door's side edge
           const pivot = new THREE.Group()
           pivot.position.x = dir * e
-          pivot.rotation.z = -dir * Math.PI / 2 // folded in at right angles
+          pivot.userData.dir = dir // folded in at right angles by setFlapAngle()
           pivot.add(turned)
           f[10].add(pivot)
+          doorFlapPivots.push(pivot)
           continue
         }
         const pivot = hinged(flap, [0, 0, side === 'top' ? -e : e], [0, 0, 0])
@@ -469,6 +474,7 @@ export function createFoldOven(container, options = {}) {
     // stood on its head, so the door hinges at the bottom and grid 8 (the
     // floor of the net) is the top, carrying the hot plates
     if (cutout) oven.rotation.z = Math.PI
+    oven.rotation.y = spin
 
     scene.add(oven)
     setPanels(showPanels)
@@ -485,7 +491,7 @@ export function createFoldOven(container, options = {}) {
     // grid 8 starts folding a little later, so the lid closes last
     pivots.p8.rotation.z = -(Math.PI / 2) * Math.min(1, Math.max(0, fold * 1.25 - 0.25))
     pivots.p2.rotation.x = -a
-    pivots.p10.rotation.x = a - (cutout ? (doorOpen * Math.PI) / 180 * fold : 0) // the door, left open
+    pivots.p10.rotation.x = a - (cutout ? (doorAngle * Math.PI) / 180 * fold : 0) // the door, left open
     // lift as the walls hang down, so the cube always stands on the plinth
     oven.position.y = cutout ? panelThick + 0.001 : panelThick + S * Math.sin(a) + 0.001
   }
@@ -501,6 +507,7 @@ export function createFoldOven(container, options = {}) {
     flapAngle = deg
     const a = (deg * Math.PI) / 180
     for (const p of flapPivots) p.rotation.x = p.userData.side === 'top' ? a : -a
+    for (const p of doorFlapPivots) p.rotation.z = p.userData.dir * a
   }
 
   let target = null // animateTo() still works if the combined page wants to unfold it
@@ -543,6 +550,19 @@ export function createFoldOven(container, options = {}) {
     },
     setPanels,
     setFlapAngle,
+    // the door: degrees open (0 = shut; the default is doorOpen)
+    setDoor(deg) {
+      doorAngle = deg
+      setFold(fold)
+    },
+    // turn the whole oven about its upright axis (radians)
+    setSpin(rad) {
+      spin = rad
+      oven.rotation.y = rad
+    },
+    camera,
+    controls,
+    scene,
     setColourway(cw) {
       colourway = cw
       build()
