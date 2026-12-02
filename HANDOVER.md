@@ -29,6 +29,8 @@ Three outputs (from the phase 3 brief):
 - `tower-module-portrait.js` — **the main sketch.** Everything below is in here.
 - `index.html` — the digital version and the front page: the sketch filling the screen, dark background, each recipe in its own colourway. **This is the chosen look.** (`tower-module-dark.html`, its old address, now just forwards here; the old early sketch that used to be `index.html` is `print-grid.html`.)
 - `tower-module-portrait.html` — the same sketch on white (the original indigo).
+- `essay-post.html` (+ `essay-post.js`) — the essay as a 4:5 Instagram post: the words on the rough grid, the first letter and two lines in the dot alphabet, gently animated; `?colour=` picks the colourway.
+- `fold-oven-animation.html` — the 3D oven folding up, 4:5 for posts (`?look=line` for the line drawing, `?ratio=9:16` for stories).
 - `tower-module-colours.html` — test sheet: every colourway, each in its own copy of the sketch (a different drawing each), side by side. `index.html?colour=Saffron` picks a colourway.
 - `recipes/` — one file per recipe (title, 12 steps, cartoon names, blue) plus `index.json` listing them.
 - `gallery.html` — the tabbed viewer used for the artifact link.

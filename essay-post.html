@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <!-- Ghost Kitchen: the essay as a 4:5 Instagram post (1080 x 1350). The
+       words on the website's rough grid, the first letter and two lines in
+       the dot alphabet, gently animated. ?colour=Teal picks the colourway
+       (default Cobalt). Drawn by essay-post.js; window.essayPost.draw(t)
+       draws any moment, for saving it as a video. -->
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>GHOST KITCHEN essay</title>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@200&display=swap">
+  <style>
+    html, body { margin: 0; height: 100%; overflow: hidden; background: #000; }
+    body { display: grid; place-items: center; }
+    canvas { display: block; width: min(100vw, 100vh * 0.8); height: auto; aspect-ratio: 4 / 5; }
+  </style>
+  <script type="importmap">
+    { "imports": {
+      "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+      "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+    } }
+  </script>
+  <script src="glyphs.js"></script>
+</head>
+<body>
+  <canvas id="post" width="1080" height="1350" aria-label="The joy of coding evaporated in 2025. But why? Shouldn’t an artist enjoy using a powerful tool to execute ideas quicker, better, in more elegant lines of javascript? I guess I wasn’t an artist. Code art was a puzzle, a game, a story, a complicated narrative constructed of rules and exceptions, relations and reactions (a recipe). Every day men are shouting: I ASKED C TO SOLVE THIS PUZZLE. The game becomes completing and shipping, as by design. I am at a loss. I write a lot. I go for long walks. I train my agents. I cook and I pickle and I bake. But I am at a loss. What’s left is the insouciance to say: Who cares, I’m just going to make a tea-towel. Here is my tea-towel and recipe workflow for 12 dishes. A schmata for a fold-up oven in the ghost kitchen."></canvas>
+  <script type="module" src="essay-post.js"></script>
+</body>
+</html>
