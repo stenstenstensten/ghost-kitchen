@@ -60,7 +60,7 @@ All near the top of `tower-module-portrait.js` (search for the name):
 | `showCartoons` | Cartoons on/off |
 | `cartoonPlacements` | `['above', 'below']` |
 | `gapFrac` (in `drawFontTest`) | Space round each dot letter |
-| `darkColourways` | The 12 colourways: 7 blues, 3 turquoises (Turquoise, Teal, Lagoon), Burnt orange, Saffron |
+| `darkColourways` | The 15 colourways: 7 blues, 3 turquoises (Turquoise, Teal, Lagoon), Emerald, 3 dark oranges (Burnt orange, Rust, Copper), Saffron |
 | `cartoons` (near the bottom) | All the cartoon pictures, drawn as rows of letters |
 | `pixelFont` | The dot alphabet |
 
@@ -77,7 +77,7 @@ All near the top of `tower-module-portrait.js` (search for the name):
 }
 ```
 
-`icons` names one cartoon per step (must exist in `cartoons`). `colourway` names one of the 12 colourways.
+`icons` names one cartoon per step (must exist in `cartoons`). `colourway` names one of the colourways.
 
 **Done:** Chicken Meatball Soup (Cobalt), Red Lentil Soup (Cerulean).
 **Blues still free:** Electric blue, Steel blue, Ultramarine, Azure, Sky, Prussian, Royal, Cornflower, Denim, Ice blue.

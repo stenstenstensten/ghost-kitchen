@@ -1892,8 +1892,8 @@ function drawCartoon(name, x, y, s, rot = 0) {
 //
 // The dark set used by the digital version (index.html): each
 // recipe names its own fixed one ("colourway" in its file). Mostly blues,
-// each a slightly different shade, plus three turquoises, a burnt orange
-// and a saffron.
+// each a slightly different shade, plus three turquoises, an emerald,
+// three dark oranges and a saffron.
 let darkColourways = [
   { name: 'Electric blue', main: [222, 80, 95], accent: [35, 90, 100], bg: [225, 35, 8], ink: [0, 0, 0] },
   { name: 'Cobalt', main: [215, 85, 80], accent: [44, 85, 95], bg: [215, 40, 7], ink: [0, 0, 0] },
@@ -1905,7 +1905,10 @@ let darkColourways = [
   { name: 'Turquoise', main: [178, 75, 82], accent: [12, 85, 100], bg: [180, 40, 7], ink: [0, 0, 0] },
   { name: 'Teal', main: [184, 85, 62], accent: [35, 90, 100], bg: [185, 45, 6], ink: [0, 0, 0] },
   { name: 'Lagoon', main: [166, 75, 68], accent: [20, 90, 100], bg: [175, 35, 8], ink: [0, 0, 0] },
+  { name: 'Emerald', main: [146, 92, 56], accent: [25, 90, 100], bg: [150, 45, 6], ink: [0, 0, 0] },
   { name: 'Burnt orange', main: [20, 90, 80], accent: [215, 85, 95], bg: [18, 45, 8], ink: [0, 0, 0] },
+  { name: 'Rust', main: [12, 85, 68], accent: [205, 80, 95], bg: [12, 45, 7], ink: [0, 0, 0] },
+  { name: 'Copper', main: [27, 85, 70], accent: [222, 80, 95], bg: [24, 45, 7], ink: [0, 0, 0] },
   { name: 'Saffron', main: [40, 95, 95], accent: [222, 80, 90], bg: [36, 45, 8], ink: [0, 0, 0] },
 ]
 

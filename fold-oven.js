@@ -16,7 +16,7 @@ import { LineSegmentsGeometry } from 'three/addons/lines/LineSegmentsGeometry.js
 import { LineMaterial } from 'three/addons/lines/LineMaterial.js'
 import polygonClipping from 'https://cdn.jsdelivr.net/npm/polygon-clipping@0.15.7/+esm'
 
-// the same 12 colourways as darkColourways in tower-module-portrait.js
+// the same colourways as darkColourways in tower-module-portrait.js
 export const colourways = [
   { name: 'Electric blue', main: [222, 80, 95], bg: [225, 35, 8], accent: [35, 90, 100] },
   { name: 'Cobalt', main: [215, 85, 80], bg: [215, 40, 7], accent: [44, 85, 95] },
@@ -28,7 +28,10 @@ export const colourways = [
   { name: 'Turquoise', main: [178, 75, 82], bg: [180, 40, 7], accent: [12, 85, 100] },
   { name: 'Teal', main: [184, 85, 62], bg: [185, 45, 6], accent: [35, 90, 100] },
   { name: 'Lagoon', main: [166, 75, 68], bg: [175, 35, 8], accent: [20, 90, 100] },
+  { name: 'Emerald', main: [146, 92, 56], bg: [150, 45, 6], accent: [25, 90, 100] },
   { name: 'Burnt orange', main: [20, 90, 80], bg: [18, 45, 8], accent: [215, 85, 95] },
+  { name: 'Rust', main: [12, 85, 68], bg: [12, 45, 7], accent: [205, 80, 95] },
+  { name: 'Copper', main: [27, 85, 70], bg: [24, 45, 7], accent: [222, 80, 95] },
   { name: 'Saffron', main: [40, 95, 95], bg: [36, 45, 8], accent: [222, 80, 90] },
 ]
 
