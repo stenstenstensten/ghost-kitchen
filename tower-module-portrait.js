@@ -1890,7 +1890,7 @@ function drawCartoon(name, x, y, s, rot = 0) {
 // red core, bg: the background (replaces white), ink: the outline edges
 // (replaces black). Colours are [hue, saturation, brightness].
 //
-// The dark set used by the digital version (tower-module-dark.html): each
+// The dark set used by the digital version (index.html): each
 // recipe names its own fixed one ("colourway" in its file). All blues, each
 // a slightly different shade.
 let darkColourways = [

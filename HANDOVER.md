@@ -9,7 +9,7 @@ Written 30 Nov 2026, for picking the project up on the studio computer.
 | Project folder | `Dropbox/CODING/VISUAL STUDIO CODE FILES/GHOST KITCHEN` |
 | Briefs and reference images | `Dropbox/CODING/GHOST KITCHEN` (separate folder; latest brief is `PROMPT PHASE 3 261128.docx`) |
 | Code on GitHub | https://github.com/stenstenstensten/ghost-kitchen (public) |
-| Live site (dark, the main one) | https://stenstenstensten.github.io/ghost-kitchen/tower-module-dark.html |
+| Live site (dark, the main one) | https://stenstenstensten.github.io/ghost-kitchen/ |
 | Live site (white) | https://stenstenstensten.github.io/ghost-kitchen/tower-module-portrait.html |
 | Gallery of all versions (private, Claude) | https://claude.ai/artifact/9iLfEDmz5hY3oZWPNFe67N |
 | Recipe collection | https://github.com/stenstenstensten/recipeRepository |
@@ -27,7 +27,7 @@ Three outputs (from the phase 3 brief):
 ## Files that matter
 
 - `tower-module-portrait.js` — **the main sketch.** Everything below is in here.
-- `tower-module-dark.html` — the digital version: dark background, each recipe in its own blue. **This is the chosen look.**
+- `index.html` — the digital version and the front page: the sketch filling the screen, dark background, each recipe in its own blue. **This is the chosen look.** (`tower-module-dark.html`, its old address, now just forwards here; the old early sketch that used to be `index.html` is `print-grid.html`.)
 - `tower-module-portrait.html` — the same sketch on white (the original indigo).
 - `tower-module-colours.html` — test sheet showing the 12 blues side by side.
 - `recipes/` — one file per recipe (title, 12 steps, cartoon names, blue) plus `index.json` listing them.

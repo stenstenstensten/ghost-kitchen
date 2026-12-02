@@ -232,7 +232,7 @@ root.setProperty('--bg', css(cw.bg))
 root.setProperty('--line', 'rgba(255,255,255,0.75)')
 root.setProperty('--blue', css(cw.main))
 
-document.getElementById('sketch').src = 'tower-module-dark.html' + (recipe.name !== 'none' ? '?recipe=' + encodeURIComponent(recipe.name) : '')
+document.getElementById('sketch').src = 'index.html' + (recipe.name !== 'none' ? '?recipe=' + encodeURIComponent(recipe.name) : '')
 // the G runs from the top of HOST to the foot of KITCHEN: its cell is two rows
 // tall, and each row's letter sits 0.9 dots in from its 5.8-dot-tall cell
 drawDotLetter(document.getElementById('dropcap'), 'G', cw, 999, [0.2, 0.367], 'pale')

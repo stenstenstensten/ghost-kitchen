@@ -71,10 +71,10 @@
 <script>
   const sketches = [
     { id: 'portrait', label: 'Portrait', file: 'tower-module-portrait.html' },
-    { id: 'dark', label: 'Dark', file: 'tower-module-dark.html' },
+    { id: 'dark', label: 'Dark', file: /localhost|127\.0\.0\.1|github\.io/.test(location.hostname) ? 'index.html' : 'tower-module-dark.html' },
     { id: 'colours', label: 'Colour test', file: 'tower-module-colours.html' },
     { id: 'tower', label: 'Tower module', file: 'tower-module.html' },
-    { id: 'sketch', label: 'Print grid', file: /localhost|127\.0\.0\.1|github\.io/.test(location.hostname) ? 'index.html' : 'print-grid.html' },
+    { id: 'sketch', label: 'Print grid', file: 'print-grid.html' },
     { id: 'shapes', label: 'Oven shapes', file: 'oven-shapes.html' },
     { id: 'panel', label: 'Panel module', file: 'panel-module.html' },
   ];
