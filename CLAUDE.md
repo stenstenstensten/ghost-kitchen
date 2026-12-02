@@ -15,7 +15,7 @@ Read `HANDOVER.md` first: it has the current state, file map, settings, recipe f
 
 ## Project in one paragraph
 
-A p5.js drawing of a fold-up oven shown as a cross; each tap zooms to the next of 12 baubles, which are the 12 steps of a recipe, each with a small cartoon. Main code: `tower-module-portrait.js`. Chosen look: `index.html`, the front page (the sketch full screen, dark background, each recipe its own fixed blue; `tower-module-dark.html` forwards to it). Recipes: `recipes/*.json`, sourced from github.com/stenstenstensten/recipeRepository. Live at stenstenstensten.github.io/ghost-kitchen. Also planned: a three.js 3D folded oven, and tea towels (one per recipe).
+A p5.js drawing of a fold-up oven shown as a cross; each tap zooms to the next of 12 baubles, which are the 12 steps of a recipe, each with a small cartoon. Main code: `tower-module-portrait.js`. Chosen look: `index.html`, the front page (the sketch full screen, dark background, each recipe its own fixed colourway, mostly blues; `tower-module-dark.html` forwards to it). Recipes: `recipes/*.json`, sourced from github.com/stenstenstensten/recipeRepository. Live at stenstenstensten.github.io/ghost-kitchen. Also planned: a three.js 3D folded oven, and tea towels (one per recipe).
 
 ## Working notes
 

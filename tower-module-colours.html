@@ -1,15 +1,39 @@
 <!DOCTYPE html>
-<html>
+<html lang="en">
 <head>
+  <!-- the colour test: every colourway, each in its own copy of the sketch
+       (index.html?colour=...), so each is a different drawing. Reload for a
+       fresh set. -->
   <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Ghost Kitchen Colour Test</title>
-  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@200&display=swap">
-  <style>body { margin: 0; overflow: hidden; height: 100vh; display: flex; align-items: center; justify-content: center; background: #fff; } canvas { display: block; }</style>
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/p5.js/1.9.4/p5.min.js"></script>
-  <script>window.COLOUR_TEST = true</script>
-  <script src="glyphs.js"></script>
-  <script src="tower-module-portrait.js"></script>
+  <style>
+    html, body { margin: 0; background: #111; color: #ddd; font: 12px/1.3 ui-monospace, Menlo, monospace; }
+    .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(220px, 44vw), 1fr)); gap: 16px; padding: 16px; }
+    figure { margin: 0; }
+    iframe { display: block; width: 100%; aspect-ratio: 3 / 4; border: 0; background: #000; }
+    figcaption { padding-top: 6px; }
+  </style>
 </head>
 <body>
+  <div class="grid" id="grid"></div>
+  <script>
+    // the same names, in the same order, as darkColourways in
+    // tower-module-portrait.js
+    const names = ['Electric blue', 'Cobalt', 'Cerulean', 'Ultramarine', 'Azure', 'Prussian', 'Royal',
+      'Turquoise', 'Teal', 'Lagoon', 'Burnt orange', 'Saffron']
+    const grid = document.getElementById('grid')
+    names.map((name) => ({ name })).forEach((cw, i) => {
+      const fig = document.createElement('figure')
+      const frame = document.createElement('iframe')
+      frame.title = cw.name
+      frame.loading = 'lazy'
+      frame.src = 'index.html?colour=' + encodeURIComponent(cw.name)
+      const cap = document.createElement('figcaption')
+      cap.textContent = `${i + 1}. ${cw.name}`
+      fig.append(frame, cap)
+      grid.append(fig)
+    })
+  </script>
 </body>
 </html>

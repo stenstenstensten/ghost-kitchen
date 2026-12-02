@@ -1891,21 +1891,22 @@ function drawCartoon(name, x, y, s, rot = 0) {
 // (replaces black). Colours are [hue, saturation, brightness].
 //
 // The dark set used by the digital version (index.html): each
-// recipe names its own fixed one ("colourway" in its file). All blues, each
-// a slightly different shade.
+// recipe names its own fixed one ("colourway" in its file). Mostly blues,
+// each a slightly different shade, plus three turquoises, a burnt orange
+// and a saffron.
 let darkColourways = [
   { name: 'Electric blue', main: [222, 80, 95], accent: [35, 90, 100], bg: [225, 35, 8], ink: [0, 0, 0] },
   { name: 'Cobalt', main: [215, 85, 80], accent: [44, 85, 95], bg: [215, 40, 7], ink: [0, 0, 0] },
   { name: 'Cerulean', main: [200, 75, 90], accent: [25, 90, 100], bg: [205, 40, 8], ink: [0, 0, 0] },
-  { name: 'Steel blue', main: [210, 40, 80], accent: [80, 70, 90], bg: [215, 20, 9], ink: [0, 0, 0] },
   { name: 'Ultramarine', main: [230, 85, 85], accent: [45, 90, 100], bg: [232, 40, 7], ink: [0, 0, 0] },
   { name: 'Azure', main: [208, 70, 98], accent: [30, 85, 100], bg: [210, 35, 8], ink: [0, 0, 0] },
-  { name: 'Sky', main: [198, 55, 95], accent: [40, 95, 98], bg: [205, 30, 9], ink: [0, 0, 0] },
   { name: 'Prussian', main: [205, 80, 60], accent: [48, 80, 98], bg: [205, 45, 6], ink: [0, 0, 0] },
   { name: 'Royal', main: [225, 75, 75], accent: [20, 90, 100], bg: [228, 35, 7], ink: [0, 0, 0] },
-  { name: 'Cornflower', main: [220, 50, 92], accent: [50, 85, 95], bg: [222, 25, 9], ink: [0, 0, 0] },
-  { name: 'Denim', main: [212, 55, 68], accent: [35, 80, 95], bg: [214, 30, 8], ink: [0, 0, 0] },
-  { name: 'Ice blue', main: [195, 35, 98], accent: [28, 90, 100], bg: [200, 25, 8], ink: [0, 0, 0] },
+  { name: 'Turquoise', main: [178, 75, 82], accent: [12, 85, 100], bg: [180, 40, 7], ink: [0, 0, 0] },
+  { name: 'Teal', main: [184, 85, 62], accent: [35, 90, 100], bg: [185, 45, 6], ink: [0, 0, 0] },
+  { name: 'Lagoon', main: [166, 75, 68], accent: [20, 90, 100], bg: [175, 35, 8], ink: [0, 0, 0] },
+  { name: 'Burnt orange', main: [20, 90, 80], accent: [215, 85, 95], bg: [18, 45, 8], ink: [0, 0, 0] },
+  { name: 'Saffron', main: [40, 95, 95], accent: [222, 80, 90], bg: [36, 45, 8], ink: [0, 0, 0] },
 ]
 
 let pageBg = null // page and text-box surround colour; null = bgColour (white)
@@ -1915,8 +1916,14 @@ let pageBg = null // page and text-box surround colour; null = bgColour (white)
 // (pass an index to choose one, e.g. when exporting all 12)
 let baseSnapshot = null // the artwork in its original colours, before recolouring
 function applyDarkColourway(i) {
-  // each recipe has its own fixed blue, named in its file ("colourway");
-  // random only if it doesn't name one
+  // ?colour=Turquoise in the address picks one (for testing); otherwise
+  // each recipe has its own fixed colourway, named in its file
+  // ("colourway"); random only if it doesn't name one
+  let asked = new URLSearchParams(location.search).get('colour')
+  if (i === undefined && asked) {
+    i = darkColourways.findIndex((cw) => cw.name.toLowerCase() === asked.toLowerCase())
+    if (i < 0) i = undefined
+  }
   if (i === undefined && recipe && recipe.colourway) {
     i = darkColourways.findIndex((cw) => cw.name === recipe.colourway)
     if (i < 0) i = undefined

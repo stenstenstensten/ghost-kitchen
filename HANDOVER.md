@@ -27,9 +27,9 @@ Three outputs (from the phase 3 brief):
 ## Files that matter
 
 - `tower-module-portrait.js` — **the main sketch.** Everything below is in here.
-- `index.html` — the digital version and the front page: the sketch filling the screen, dark background, each recipe in its own blue. **This is the chosen look.** (`tower-module-dark.html`, its old address, now just forwards here; the old early sketch that used to be `index.html` is `print-grid.html`.)
+- `index.html` — the digital version and the front page: the sketch filling the screen, dark background, each recipe in its own colourway. **This is the chosen look.** (`tower-module-dark.html`, its old address, now just forwards here; the old early sketch that used to be `index.html` is `print-grid.html`.)
 - `tower-module-portrait.html` — the same sketch on white (the original indigo).
-- `tower-module-colours.html` — test sheet showing the 12 blues side by side.
+- `tower-module-colours.html` — test sheet: every colourway, each in its own copy of the sketch (a different drawing each), side by side. `index.html?colour=Saffron` picks a colourway.
 - `recipes/` — one file per recipe (title, 12 steps, cartoon names, blue) plus `index.json` listing them.
 - `gallery.html` — the tabbed viewer used for the artifact link.
 - `exports/` — PNG exports (not in Git, just in Dropbox). `exports/print/` has the 50 × 70 cm prints.
@@ -43,7 +43,7 @@ Three outputs (from the phase 3 brief):
 - 12 baubles are placed in open spots. Each step's **cartoon** is drawn into the artwork above or below its bauble (alternating), with its own slug outline.
 - Text box along the bottom: the first letter in the custom dot alphabet (3 × 4 grid of chamfered squares), the rest in IBM Plex Sans, one letter per cell of a fine white grid. Title at full view, step text at each zoom.
 - The recipe loads from the recipe repo's `ghost-kitchen/` folder on GitHub; if that isn't there (it isn't yet), from the local `recipes/` folder.
-- Dark version: the finished artwork is recoloured into the recipe's own blue.
+- Dark version: the finished artwork is recoloured into the recipe's own colourway.
 
 ## Settings you might want to change
 
@@ -60,7 +60,7 @@ All near the top of `tower-module-portrait.js` (search for the name):
 | `showCartoons` | Cartoons on/off |
 | `cartoonPlacements` | `['above', 'below']` |
 | `gapFrac` (in `drawFontTest`) | Space round each dot letter |
-| `darkColourways` | The 12 blues |
+| `darkColourways` | The 12 colourways: 7 blues, 3 turquoises (Turquoise, Teal, Lagoon), Burnt orange, Saffron |
 | `cartoons` (near the bottom) | All the cartoon pictures, drawn as rows of letters |
 | `pixelFont` | The dot alphabet |
 
@@ -77,7 +77,7 @@ All near the top of `tower-module-portrait.js` (search for the name):
 }
 ```
 
-`icons` names one cartoon per step (must exist in `cartoons`). `colourway` names one of the 12 blues.
+`icons` names one cartoon per step (must exist in `cartoons`). `colourway` names one of the 12 colourways.
 
 **Done:** Chicken Meatball Soup (Cobalt), Red Lentil Soup (Cerulean).
 **Blues still free:** Electric blue, Steel blue, Ultramarine, Azure, Sky, Prussian, Royal, Cornflower, Denim, Ice blue.

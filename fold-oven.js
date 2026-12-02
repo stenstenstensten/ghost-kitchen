@@ -16,20 +16,20 @@ import { LineSegmentsGeometry } from 'three/addons/lines/LineSegmentsGeometry.js
 import { LineMaterial } from 'three/addons/lines/LineMaterial.js'
 import polygonClipping from 'https://cdn.jsdelivr.net/npm/polygon-clipping@0.15.7/+esm'
 
-// the same 12 blues as darkColourways in tower-module-portrait.js
+// the same 12 colourways as darkColourways in tower-module-portrait.js
 export const colourways = [
   { name: 'Electric blue', main: [222, 80, 95], bg: [225, 35, 8], accent: [35, 90, 100] },
   { name: 'Cobalt', main: [215, 85, 80], bg: [215, 40, 7], accent: [44, 85, 95] },
   { name: 'Cerulean', main: [200, 75, 90], bg: [205, 40, 8], accent: [25, 90, 100] },
-  { name: 'Steel blue', main: [210, 40, 80], bg: [215, 20, 9], accent: [80, 70, 90] },
   { name: 'Ultramarine', main: [230, 85, 85], bg: [232, 40, 7], accent: [45, 90, 100] },
   { name: 'Azure', main: [208, 70, 98], bg: [210, 35, 8], accent: [30, 85, 100] },
-  { name: 'Sky', main: [198, 55, 95], bg: [205, 30, 9], accent: [40, 95, 98] },
   { name: 'Prussian', main: [205, 80, 60], bg: [205, 45, 6], accent: [48, 80, 98] },
   { name: 'Royal', main: [225, 75, 75], bg: [228, 35, 7], accent: [20, 90, 100] },
-  { name: 'Cornflower', main: [220, 50, 92], bg: [222, 25, 9], accent: [50, 85, 95] },
-  { name: 'Denim', main: [212, 55, 68], bg: [214, 30, 8], accent: [35, 80, 95] },
-  { name: 'Ice blue', main: [195, 35, 98], bg: [200, 25, 8], accent: [28, 90, 100] },
+  { name: 'Turquoise', main: [178, 75, 82], bg: [180, 40, 7], accent: [12, 85, 100] },
+  { name: 'Teal', main: [184, 85, 62], bg: [185, 45, 6], accent: [35, 90, 100] },
+  { name: 'Lagoon', main: [166, 75, 68], bg: [175, 35, 8], accent: [20, 90, 100] },
+  { name: 'Burnt orange', main: [20, 90, 80], bg: [18, 45, 8], accent: [215, 85, 95] },
+  { name: 'Saffron', main: [40, 95, 95], bg: [36, 45, 8], accent: [222, 80, 90] },
 ]
 
 // ---------- settings ----------
