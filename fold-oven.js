@@ -669,7 +669,7 @@ export function createFoldOven(container, options = {}) {
         part.userData.fall = !!how.fall
         extraParts.push(part)
       }
-      add(buildKnobs(...partMats()), oven, new THREE.Vector3(0, -1, 0))
+      add(buildKnobs(...partMats()), oven, new THREE.Vector3(0, -1, 0), { dist: 3.2, fall: true })
       add(buildHandle(...partMats()), f[10], new THREE.Vector3(0, 1, 0))
       // then the pots and pans fall out of the sky onto the plates, one
       // after another, in an order of their own
@@ -694,8 +694,8 @@ export function createFoldOven(container, options = {}) {
     setExtras(extras)
   }
 
-  // t from 0 to 1: the knobs, then the handle drop in from a little way
-  // out, fading in as they come; then the pots and pans fall from the sky
+  // t from 0 to 1: the knobs fall from the sky, the handle comes in from a
+  // little way out, fading in; then the pots and pans fall from the sky
   // (from behind the border), speeding up as they drop
   function setExtras(t) {
     extras = t

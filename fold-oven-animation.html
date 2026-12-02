@@ -9,7 +9,7 @@
        ?colour=Cobalt picks one of the 12 blues (otherwise random);
        ?seed=123 keeps the same oven; ?look=line draws it as an
        architectural drawing, white with black lines on white, inside a
-       double border (?border=0 leaves it off, ?border=1 adds it to any look). The frame is 4:5, for a portrait post
+       border (?border=0 leaves it off, ?border=1 adds it to any look). The frame is 4:5, for a portrait post
        (?ratio=9:16 for Reels / Stories / TikTok). -->
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -51,19 +51,19 @@
     const [rw, rh] = (q.get('ratio') || '4:5').split(':').map(Number)
     if (rw > 0 && rh > 0) frameEl.style.setProperty('--r', rw / rh)
 
-    // the line look's double border, like a drawing sheet's: a heavier
-    // outer line and a fine inner one, sized to the frame. Drawn over the
+    // the line look's border, like a drawing sheet's: one fine line, sized
+    // to the frame. Drawn over the
     // 3D picture here, and onto each frame when making a video.
     const border = (q.get('border') ?? (look === 'line' ? '1' : '0')) !== '0'
     function drawBorder(ctx, w, h) {
       if (!border) return
       // the margin outside the border is plain paper, so things coming in
       // from off the sheet appear from behind it
-      const m = w * 0.035
+      const m = w * 0.047
       ctx.fillStyle = look === 'line' ? '#fff' : getComputedStyle(frameEl).backgroundColor
       ctx.fillRect(0, 0, w, m); ctx.fillRect(0, h - m, w, m); ctx.fillRect(0, 0, m, h); ctx.fillRect(w - m, 0, m, h)
       ctx.strokeStyle = '#000'
-      for (const [inset, width] of [[0.035, 0.0045], [0.047, 0.002]]) {
+      for (const [inset, width] of [[0.047, 0.002]]) {
         const i = w * inset, lw = Math.max(1, w * width)
         ctx.lineWidth = lw
         ctx.strokeRect(i, i, w - 2 * i, h - 2 * i)
