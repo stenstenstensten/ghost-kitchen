@@ -2,8 +2,9 @@
 // be saved as a video. The website's look: Inter Extra Light capitals,
 // justified, sized to fill the room, every line in a row of the rough grid;
 // the first letter dropped in the dot alphabet, and two lines in small dot
-// letters. Animated: the grid fades in, the words appear one by one (the
-// dot letters building up dot by dot), and the dots shimmer gently.
+// letters. Animated: the words stay still while the rough grid jitters,
+// each dash redrawn a little differently several times a second, like a
+// hand-drawn line boiling.
 // Dot alphabet from glyphs.js (pixelFont).
 
 import { colourways } from './fold-oven.js'
@@ -63,7 +64,6 @@ function chamferedPts(cx, cy, w, h, corner, frac) {
   }
   return pts.map(([x, y]) => [cx + x, cy + y])
 }
-const ease = (t) => (t <= 0 ? 0 : t >= 1 ? 1 : 1 - Math.pow(1 - t, 3))
 
 // ---------- the type ----------
 // Inter's measurements, in ems: capitals 0.727 tall; on a 1.32 line the
@@ -153,8 +153,7 @@ function fit() {
   place()
 }
 
-// every word's place, and when it appears
-const reveal = { start: 1.4, perWord: 0.075, fade: 0.5 }
+// every word's place
 let placed = []
 function place() {
   placed = []
@@ -169,15 +168,15 @@ function place() {
     let x = x0
     const baseline = box.y + n * g + BASE * fs
     for (const tok of line) {
-      placed.push({ tok, x, baseline, at: reveal.start + k * reveal.perWord, k })
+      placed.push({ tok, x, baseline, k })
       x += tok.w + gap
       k++
     }
   })
-  total = reveal.start + k * reveal.perWord + reveal.fade + hold
 }
-const hold = 6
-let total = 20
+// the loop: the grid boils at `boil` drawings a second, `total` seconds round
+const boil = 8
+const total = 8
 
 // ---------- the rough grid (as the website's) ----------
 let dashes = []
@@ -202,28 +201,22 @@ function makeGrid() {
         const colour = [255, Math.round(R(205, 240)), Math.round(R(205, 240))]
         const alpha = R(0.25, 0.6)
         const width = R(1.4, 2.4)
-        const at = R(0, 1.4) // fades in some time in the first second and a half
         if (skip) continue
-        dashes.push(vertical ? { x1: c, y1: a, x2: c, y2: a + dash, colour, alpha, width, at } : { x1: a, y1: c, x2: a + dash, y2: c, colour, alpha, width, at })
+        dashes.push({ vertical, a, c, dash, colour, alpha, width, g })
       }
     }
   }
 }
 
 // ---------- drawing a moment ----------
-// a dot letter's dot: tinted white, shimmering a little once it's in, and
-// growing in from nothing as it arrives
-function drawDot(cx, cy, d, n, t, born) {
-  const p = ease((t - born) / 0.3)
-  if (p <= 0) return
-  const shimmer = Math.sin(t * 2.2 + hash01(n + 11) * 6.28) * 9 * p
-  const col = [cw.main[0], clamp((hash01(n) - 0.5) * 30, 0, 100), clamp(100 + (hash01(n + 7) - 0.5) * 30 + shimmer, 0, 100)]
-  const s = d * (0.4 + 0.6 * p)
-  const pts = chamferedPts(cx, cy, s, s, Math.floor(hash01(n + 3) * 4), 0.25 + hash01(n + 5) * 0.3)
+// a dot letter's dot: faintly tinted white, each with its own chamfer
+function drawDot(cx, cy, d, n) {
+  const col = [cw.main[0], clamp((hash01(n) - 0.5) * 30, 0, 100), clamp(100 + (hash01(n + 7) - 0.5) * 30, 0, 100)]
+  const pts = chamferedPts(cx, cy, d, d, Math.floor(hash01(n + 3) * 4), 0.25 + hash01(n + 5) * 0.3)
   ctx.beginPath()
   pts.forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)))
   ctx.closePath()
-  ctx.fillStyle = css(col, p)
+  ctx.fillStyle = css(col)
   ctx.fill()
 }
 
@@ -233,21 +226,26 @@ function draw(t) {
   ctx.fillStyle = css(cw.bg)
   ctx.fillRect(0, 0, W, H)
 
-  // the grid
+  // the grid, boiling: every drawing each dash shifts, tilts and stretches
+  // a touch, and its brightness flickers a little
   ctx.lineCap = 'butt'
-  for (const d of dashes) {
-    const p = ease((t - d.at) / 0.5)
-    if (p <= 0) continue
-    ctx.strokeStyle = `rgba(${d.colour.join(',')},${(d.alpha * p).toFixed(3)})`
+  const f = Math.floor(t * boil) % (total * boil)
+  dashes.forEach((d, i) => {
+    const r = (k) => hash01(i * 131 + f * 977 + k) - 0.5
+    const wob = d.g * 0.05
+    const a = d.a + r(1) * wob * 2
+    const c = d.c + r(2) * wob
+    const len = d.dash * (1 + r(3) * 0.25)
+    const tilt = r(4) * wob
+    ctx.strokeStyle = `rgba(${d.colour.join(',')},${clamp(d.alpha + r(5) * 0.2, 0.1, 0.8).toFixed(3)})`
     ctx.lineWidth = d.width
     ctx.beginPath()
-    ctx.moveTo(d.x1, d.y1)
-    ctx.lineTo(d.x2, d.y2)
+    if (d.vertical) { ctx.moveTo(c - tilt, a); ctx.lineTo(c + tilt, a + len) }
+    else { ctx.moveTo(a, c - tilt); ctx.lineTo(a + len, c + tilt) }
     ctx.stroke()
-  }
+  })
 
-  // the drop cap, from the first line's cap height to the third's baseline,
-  // building up dot by dot just before the words start
+  // the drop cap, from the first line's cap height to the third's baseline
   {
     const g = pixelFont[capLetter]
     const d = L.capH / g.length
@@ -255,29 +253,25 @@ function draw(t) {
     g.forEach((row, r) => [...row].forEach((v, c) => {
       if (v !== '1') return
       const n = 321 * 100 + r * 3 + c
-      drawDot(box.x + (c + 0.5) * d, top + (r + 0.5) * d, d, n, t, 0.7 + hash01(n + 1) * 0.6)
+      drawDot(box.x + (c + 0.5) * d, top + (r + 0.5) * d, d, n)
     }))
   }
 
   // the words
   setFont()
   ctx.textBaseline = 'alphabetic'
-  for (const { tok, x, baseline, at, k } of placed) {
-    if (t < at) continue
+  ctx.fillStyle = 'rgba(255,255,255,0.92)'
+  for (const { tok, x, baseline, k } of placed) {
     if (!tok.dot) {
-      const p = ease((t - at) / reveal.fade)
-      ctx.fillStyle = `rgba(255,255,255,${(0.92 * p).toFixed(3)})`
-      ctx.fillText(tok.str, x, baseline + (1 - p) * fs * 0.25)
+      ctx.fillText(tok.str, x, baseline)
       continue
     }
-    // small dot letters, one dot at a time
+    // small dot letters
     const h = CAPH * fs, gap = 0.1 * fs
     let cx = x
     ;[...tok.str].forEach((ch, ci) => {
       const g = dotGlyph(ch, h)
       if (!g) {
-        const p = ease((t - at) / reveal.fade)
-        ctx.fillStyle = `rgba(255,255,255,${(0.92 * p).toFixed(3)})`
         ctx.fillText(ch, cx, baseline)
         cx += ctx.measureText(ch).width + gap
         return
@@ -285,7 +279,7 @@ function draw(t) {
       const top = g.baselineDot ? baseline - g.d : baseline - h
       g.dots.forEach(([c, r], di) => {
         const n = 500 + k * 37 + ci * 13 + di
-        drawDot(cx + (c + 0.5) * g.d, top + (r + 0.5) * g.d, g.d, n, t, at + hash01(n + 2) * 0.5)
+        drawDot(cx + (c + 0.5) * g.d, top + (r + 0.5) * g.d, g.d, n)
       })
       cx += g.cols * g.d + gap
     })
@@ -306,4 +300,4 @@ function frame(now) {
 requestAnimationFrame(frame)
 
 // for making a video of it frame by frame
-window.essayPost = { draw, get total() { return total }, canvas, pause: (p) => (paused = p) }
+window.essayPost = { draw, total, canvas, pause: (p) => (paused = p) }
