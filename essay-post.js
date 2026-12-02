@@ -2,9 +2,8 @@
 // be saved as a video. The website's look: Inter Extra Light capitals,
 // justified, sized to fill the room, every line in a row of the rough grid;
 // the first letter dropped in the dot alphabet, and two lines in small dot
-// letters. Animated: the words stay still while the rough grid jitters,
-// each dash redrawn a little differently several times a second, like a
-// hand-drawn line boiling.
+// letters. Animated: the words stay still; the rough grid too, but for a
+// dash here and there twitching now and then.
 // Dot alphabet from glyphs.js (pixelFont).
 
 import { colourways } from './fold-oven.js'
@@ -174,8 +173,8 @@ function place() {
     }
   })
 }
-// the loop: the grid boils at `boil` drawings a second, `total` seconds round
-const boil = 8
+// the loop: the grid can twitch `boil` times a second, `total` seconds round
+const boil = 12
 const total = 8
 
 // ---------- the rough grid (as the website's) ----------
@@ -226,13 +225,14 @@ function draw(t) {
   ctx.fillStyle = css(cw.bg)
   ctx.fillRect(0, 0, W, H)
 
-  // the grid, boiling: every drawing each dash shifts, tilts and stretches
-  // a touch, and its brightness flickers a little
+  // the grid: mostly still, but now and then, here and there, a dash
+  // twitches (shifts, tilts, stretches, flickers) for a moment
   ctx.lineCap = 'butt'
   const f = Math.floor(t * boil) % (total * boil)
   dashes.forEach((d, i) => {
-    const r = (k) => hash01(i * 131 + f * 977 + k) - 0.5
-    const wob = d.g * 0.05
+    const twitch = hash01(i * 7.31 + f * 53.7) < 0.035
+    const r = (k) => (twitch ? hash01(i * 131 + f * 977 + k) - 0.5 : 0)
+    const wob = d.g * 0.07
     const a = d.a + r(1) * wob * 2
     const c = d.c + r(2) * wob
     const len = d.dash * (1 + r(3) * 0.25)
