@@ -2,7 +2,7 @@
 // be saved as a video. The website's look: Inter Extra Light capitals,
 // justified, sized to fill the room, every line in a row of the rough grid;
 // the first letter dropped in the dot alphabet, and two lines in small dot
-// letters. Animated: the words stay still; the rough grid too, but for a
+// letters (and the first letters of puzzle, game, story, narrative, recipe). Animated: the words stay still; the rough grid too, but for a
 // dash here and there twitching now and then.
 // Dot alphabet from glyphs.js (pixelFont).
 
@@ -86,6 +86,10 @@ function dotGlyph(ch, h) {
   return { cols: g[0].length, rows: g.length, d, dots }
 }
 function wordWidth(tok) {
+  if (tok.dotFirst) {
+    const g = dotGlyph(tok.str[0], CAPH * fs)
+    return g.cols * g.d + 0.1 * fs + ctx.measureText(tok.str.slice(1)).width
+  }
   if (!tok.dot) return ctx.measureText(tok.str).width
   const h = CAPH * fs, gap = 0.1 * fs
   let w = 0
@@ -97,8 +101,15 @@ function wordWidth(tok) {
 }
 
 // the words, each a token, in order
+// in the first part, the first letters of puzzle, game, story, narrative and
+// recipe are dot letters too
+const dotFirsts = ['PUZZLE', 'GAME', 'STORY', 'NARRATIVE', 'RECIPE']
 const tokens = []
-spans.forEach((s) => s.text.split(' ').forEach((str) => tokens.push({ str: s.dot ? str : str.toUpperCase(), dot: !!s.dot })))
+spans.forEach((s, si) => s.text.split(' ').forEach((str) => {
+  const tok = { str: s.dot ? str : str.toUpperCase(), dot: !!s.dot }
+  if (si === 0 && dotFirsts.includes(tok.str.replace(/[^A-Z]/g, ''))) tok.dotFirst = true
+  tokens.push(tok)
+}))
 
 // lay the words out at the current font size into a box `boxW` wide;
 // the first three lines step in for the drop cap
@@ -262,6 +273,15 @@ function draw(t) {
   ctx.textBaseline = 'alphabetic'
   ctx.fillStyle = 'rgba(255,255,255,0.92)'
   for (const { tok, x, baseline, k } of placed) {
+    if (tok.dotFirst) {
+      // first letter in dots, the rest in Inter
+      const g = dotGlyph(tok.str[0], CAPH * fs)
+      g.dots.forEach(([c, r], di) => {
+        drawDot(x + (c + 0.5) * g.d, baseline - CAPH * fs + (r + 0.5) * g.d, g.d, 500 + k * 37 + di)
+      })
+      ctx.fillText(tok.str.slice(1), x + g.cols * g.d + 0.1 * fs, baseline)
+      continue
+    }
     if (!tok.dot) {
       ctx.fillText(tok.str, x, baseline)
       continue
