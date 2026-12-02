@@ -1036,10 +1036,16 @@ function drawGridStructure() {
 // draw() re-fits the page to the window and regenerates. On phones the
 // address bar showing or hiding nudges the height on almost every touch;
 // that alone mustn't throw away the drawing (and the step you're on)
+// On a touch screen, the address bar sliding in and out only nudges the
+// height: leave the drawing be then, so it doesn't restart. Any other
+// resize redraws it to fit, once the resizing has stopped.
 let lastLayoutW = 0, lastLayoutH = 0
+let resizeTimer = null
+const touchScreen = window.matchMedia('(pointer: coarse)').matches
 function windowResized() {
-  if (windowWidth === lastLayoutW && abs(windowHeight - lastLayoutH) < lastLayoutH * 0.15) return
-  redraw()
+  if (touchScreen && windowWidth === lastLayoutW && abs(windowHeight - lastLayoutH) < lastLayoutH * 0.15) return
+  clearTimeout(resizeTimer)
+  resizeTimer = setTimeout(() => redraw(), 250)
 }
 
 // places a tower so its flat (local bottom, anchor) edge sits at
