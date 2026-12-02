@@ -94,9 +94,9 @@
     view(0)
 
     const doorOpen = 30
-    let start = performance.now()
-    function frame(now) {
-      let t = ((now - start) / 1000) % total
+    // the whole oven at time t (seconds into the loop)
+    function pose(time) {
+      let t = time % total
       let i = 0
       while (t > beats[i][1]) t -= beats[i++][1]
       const [beat, dur] = beats[i]
@@ -114,8 +114,16 @@
       oven.setFold(fold)
       oven.setFlapAngle(flaps)
       view(fold)
+    }
+
+    let start = performance.now()
+    let paused = false
+    function frame(now) {
+      if (!paused) pose((now - start) / 1000)
       requestAnimationFrame(frame)
     }
+    // for making a video of it frame by frame
+    window.ghostOven = { pose, total, oven, camera, pause: (p) => (paused = p) }
     requestAnimationFrame(frame)
   </script>
 </body>
