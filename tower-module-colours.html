@@ -22,13 +22,16 @@
     // tower-module-portrait.js
     const names = ['Electric blue', 'Cobalt', 'Cerulean', 'Ultramarine', 'Azure', 'Prussian', 'Royal',
       'Turquoise', 'Teal', 'Lagoon', 'Burnt orange', 'Saffron']
+    // the sketch page: index.html on the site, the old address in the
+    // gallery artifact (whose own index.html is the gallery)
+    const sketch = /localhost|127\.0\.0\.1|github\.io/.test(location.hostname) ? 'index.html' : 'tower-module-dark.html'
     const grid = document.getElementById('grid')
     names.map((name) => ({ name })).forEach((cw, i) => {
       const fig = document.createElement('figure')
       const frame = document.createElement('iframe')
       frame.title = cw.name
       frame.loading = 'lazy'
-      frame.src = 'index.html?colour=' + encodeURIComponent(cw.name)
+      frame.src = sketch + '?colour=' + encodeURIComponent(cw.name)
       const cap = document.createElement('figcaption')
       cap.textContent = `${i + 1}. ${cw.name}`
       fig.append(frame, cap)
