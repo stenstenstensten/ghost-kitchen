@@ -228,7 +228,7 @@ function addSheet(parent, shapes, mats, lift = 0, clip = false) {
     // the line look: every piece drawn round in black, so the modules read
     // as line work; the sheets sit a hair behind their lines
     if (mats.line) for (const poly of polys) pieceLines.push(...poly)
-    const off = mats.line ? 1 : -1
+    const off = mats.line ? 2 : -1
     const cap = new THREE.MeshBasicMaterial({ color: partColour(part.shape, mats), polygonOffset: true, polygonOffsetFactor: off, polygonOffsetUnits: off })
     for (const poly of polys) {
       const geo = new THREE.ShapeGeometry(polyShape(poly))
@@ -394,7 +394,7 @@ export function createFoldOven(container, options = {}) {
   container.appendChild(renderer.domElement)
 
   const scene = new THREE.Scene()
-  const camera = new THREE.PerspectiveCamera(35, 1, 0.05, 100)
+  const camera = new THREE.PerspectiveCamera(35, 1, 0.2, 60) // near kept well off 0 for depth precision (lines on sheets)
   camera.position.set(2.6, 1.8, 3.6).setLength(options.distance ?? 4.8).add(new THREE.Vector3(0, 0.5, 0))
 
   const controls = new OrbitControls(camera, renderer.domElement)
@@ -470,7 +470,9 @@ export function createFoldOven(container, options = {}) {
       paper: new THREE.Color(0xffffff),
       pen: penMats[0],
       thick: 0.01, // the sheets' thickness (a face is 1 across)
-      solid: new THREE.MeshBasicMaterial({ color: 0xffffff, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1 }),
+      // pushed well behind its own pen lines, so seen square on the lines
+      // don't flicker in and out of the white
+      solid: new THREE.MeshBasicMaterial({ color: 0xffffff, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: 4, polygonOffsetUnits: 24 }),
       edgePen: penMats[1],
       // the cut edges of every sheet: one darker flat blue
       back: new THREE.MeshBasicMaterial({ color: line ? 0xffffff : hsbToColour(colourway.main[0], Math.min(100, colourway.main[1] * 1.05), colourway.main[2] * 0.62), side: THREE.BackSide, polygonOffset: true, polygonOffsetFactor: line ? 1 : -1, polygonOffsetUnits: line ? 1 : -1 }),

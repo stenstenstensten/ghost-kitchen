@@ -149,6 +149,11 @@
       camera.position.setFromSpherical(new THREE.Spherical(r, polar, around)).add(target)
       controls.target.copy(target)
       camera.lookAt(target)
+      // near and far hugging the oven: the depth is then precise enough that
+      // lines lying on a sheet don't flicker
+      camera.near = r * 0.5
+      camera.far = r * 1.6
+      camera.updateProjectionMatrix()
     }
     view(0)
 
