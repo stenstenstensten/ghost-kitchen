@@ -245,8 +245,6 @@ function addSheet(parent, shapes, mats, lift = 0, clip = false) {
   // no thickness: just a fine flat outline round the sheet's cut edges, so
   // a face seen edge-on still shows as a line
   if (mats.line) {
-    // pen lines: a fine one round every piece, a heavier one round the
-    // sheet's outside edge and holes
     const segs = (rings) => {
       const out = []
       for (const r of rings) for (let i = 0; i < r.length - 1; i++) out.push(r[i][0], lift, r[i][1], r[i + 1][0], lift, r[i + 1][1])
@@ -261,14 +259,14 @@ function addSheet(parent, shapes, mats, lift = 0, clip = false) {
       mesh.position.y = lift - T
       parent.add(mesh)
     }
-    const rings = all.flat()
-    const under = rings.map((r) => r.map(([x, y]) => [x, y]))
-    const corners = []
-    for (const r of rings) for (let i = 0; i < r.length - 1; i++) corners.push(r[i][0], lift, r[i][1], r[i][0], lift - T, r[i][1])
+    // every edge of every piece, front and back, and a line down the
+    // thickness at each corner: all in one thin pen
     const down = (pts) => pts.map((v, i) => (i % 3 === 1 ? v - T : v))
-    for (const [pts, mat] of [[segs(pieceLines), mats.pen], [segs(rings), mats.edgePen], [down(segs(under)), mats.pen], [corners, mats.pen]]) {
-      if (pts.length) parent.add(new LineSegments2(new LineSegmentsGeometry().setPositions(pts), mat))
-    }
+    const corners = []
+    for (const r of pieceLines) for (let i = 0; i < r.length - 1; i++) corners.push(r[i][0], lift, r[i][1], r[i][0], lift - T, r[i][1])
+    const top = segs(pieceLines)
+    const pts = [...top, ...down(top), ...corners]
+    if (pts.length) parent.add(new LineSegments2(new LineSegmentsGeometry().setPositions(pts), mats.pen))
   }
   if (!mats.line) for (const poly of all) {
     for (const r of poly) {
@@ -434,9 +432,9 @@ export function createFoldOven(container, options = {}) {
   let doorAngle = doorOpen // degrees the door stands open (0 = shut)
   let spin = 0 // turn about the upright axis, radians
 
-  // the line look's two pens, sized to the picture so a big video frame
-  // gets proportionally thick lines: fine for the pieces, heavier for edges
-  const penMats = [0.0018, 0.0032].map((k) => {
+  // the line look's pen, sized to the picture so a big video frame gets
+  // proportionally the same line (about 1.3 pixels on a 1080 wide frame)
+  const penMats = [0.0012].map((k) => {
     const m = new LineMaterial({ color: 0x000000, linewidth: 1 })
     m.userData.k = k
     return m
@@ -473,7 +471,6 @@ export function createFoldOven(container, options = {}) {
       // pushed well behind its own pen lines, so seen square on the lines
       // don't flicker in and out of the white
       solid: new THREE.MeshBasicMaterial({ color: 0xffffff, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: 4, polygonOffsetUnits: 24 }),
-      edgePen: penMats[1],
       // the cut edges of every sheet: one darker flat blue
       back: new THREE.MeshBasicMaterial({ color: line ? 0xffffff : hsbToColour(colourway.main[0], Math.min(100, colourway.main[1] * 1.05), colourway.main[2] * 0.62), side: THREE.BackSide, polygonOffset: true, polygonOffsetFactor: line ? 1 : -1, polygonOffsetUnits: line ? 1 : -1 }),
       outline: new THREE.LineBasicMaterial({ color: line ? 0x111111 : hsbToColour(colourway.main[0], Math.min(100, colourway.main[1] * 1.1), colourway.main[2] * 0.72) }),
