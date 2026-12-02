@@ -11,6 +11,9 @@
 
 import * as THREE from 'three'
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
+import { LineSegments2 } from 'three/addons/lines/LineSegments2.js'
+import { LineSegmentsGeometry } from 'three/addons/lines/LineSegmentsGeometry.js'
+import { LineMaterial } from 'three/addons/lines/LineMaterial.js'
 import polygonClipping from 'https://cdn.jsdelivr.net/npm/polygon-clipping@0.15.7/+esm'
 
 // the same 12 blues as darkColourways in tower-module-portrait.js
@@ -213,6 +216,7 @@ const polyShape = ([outer, ...holes]) => {
 function addSheet(parent, shapes, mats, lift = 0, clip = false) {
   const square = [[[-S / 2, -S / 2], [S / 2, -S / 2], [S / 2, S / 2], [-S / 2, S / 2], [-S / 2, -S / 2]]]
   let all = []
+  const pieceLines = []
   for (const part of visibleParts(shapes)) {
     let polys = part.polys
     try {
@@ -220,13 +224,10 @@ function addSheet(parent, shapes, mats, lift = 0, clip = false) {
       all = all.length ? polygonClipping.union(all, polys) : polys
     } catch (e) {}
     if (!polys.length) continue
+    if (mats.line) { for (const poly of polys) pieceLines.push(...poly); continue }
     // the line look: every piece drawn round in black, so the modules read
     // as line work; the sheets sit a hair behind their lines
-    if (mats.line) {
-      for (const poly of polys) for (const r of poly) {
-        parent.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(r.map(([x, y]) => new THREE.Vector3(x, lift, y))), mats.outline))
-      }
-    }
+    if (mats.line) for (const poly of polys) pieceLines.push(...poly)
     const off = mats.line ? 1 : -1
     const cap = new THREE.MeshBasicMaterial({ color: partColour(part.shape, mats), polygonOffset: true, polygonOffsetFactor: off, polygonOffsetUnits: off })
     for (const poly of polys) {
@@ -243,6 +244,32 @@ function addSheet(parent, shapes, mats, lift = 0, clip = false) {
   }
   // no thickness: just a fine flat outline round the sheet's cut edges, so
   // a face seen edge-on still shows as a line
+  if (mats.line) {
+    // pen lines: a fine one round every piece, a heavier one round the
+    // sheet's outside edge and holes
+    const segs = (rings) => {
+      const out = []
+      for (const r of rings) for (let i = 0; i < r.length - 1; i++) out.push(r[i][0], lift, r[i][1], r[i + 1][0], lift, r[i + 1][1])
+      return out
+    }
+    // each sheet has a little thickness, going inwards: a white solid,
+    // its edge drawn top and bottom, with a short line down at each corner
+    const T = mats.thick
+    for (const poly of all) {
+      const mesh = new THREE.Mesh(new THREE.ExtrudeGeometry(polyShape(poly), { depth: T, bevelEnabled: false }), mats.solid)
+      mesh.rotation.x = -Math.PI / 2
+      mesh.position.y = lift - T
+      parent.add(mesh)
+    }
+    const rings = all.flat()
+    const under = rings.map((r) => r.map(([x, y]) => [x, y]))
+    const corners = []
+    for (const r of rings) for (let i = 0; i < r.length - 1; i++) corners.push(r[i][0], lift, r[i][1], r[i][0], lift - T, r[i][1])
+    const down = (pts) => pts.map((v, i) => (i % 3 === 1 ? v - T : v))
+    for (const [pts, mat] of [[segs(pieceLines), mats.pen], [segs(rings), mats.edgePen], [down(segs(under)), mats.pen], [corners, mats.pen]]) {
+      if (pts.length) parent.add(new LineSegments2(new LineSegmentsGeometry().setPositions(pts), mat))
+    }
+  }
   if (!mats.line) for (const poly of all) {
     for (const r of poly) {
       const pts = r.map(([x, y]) => new THREE.Vector3(x, lift + 0.0005, y))
@@ -407,12 +434,28 @@ export function createFoldOven(container, options = {}) {
   let doorAngle = doorOpen // degrees the door stands open (0 = shut)
   let spin = 0 // turn about the upright axis, radians
 
+  // the line look's two pens, sized to the picture so a big video frame
+  // gets proportionally thick lines: fine for the pieces, heavier for edges
+  const penMats = [0.0018, 0.0032].map((k) => {
+    const m = new LineMaterial({ color: 0x000000, linewidth: 1 })
+    m.userData.k = k
+    return m
+  })
+  const buf = new THREE.Vector2()
+  scene.onBeforeRender = (r) => {
+    r.getDrawingBufferSize(buf)
+    for (const m of penMats) {
+      m.resolution.copy(buf)
+      m.linewidth = Math.max(1, buf.x * m.userData.k)
+    }
+  }
+
   function build() {
     if (oven) {
       scene.remove(oven)
       oven.traverse((o) => {
         if (o.geometry) o.geometry.dispose()
-        for (const m of [o.material || []].flat()) m.dispose()
+        for (const m of [o.material || []].flat()) if (!penMats.includes(m)) m.dispose()
       })
     }
     const bg = colourway.bg
@@ -425,6 +468,10 @@ export function createFoldOven(container, options = {}) {
       cutout,
       line,
       paper: new THREE.Color(0xffffff),
+      pen: penMats[0],
+      thick: 0.01, // the sheets' thickness (a face is 1 across)
+      solid: new THREE.MeshBasicMaterial({ color: 0xffffff, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1 }),
+      edgePen: penMats[1],
       // the cut edges of every sheet: one darker flat blue
       back: new THREE.MeshBasicMaterial({ color: line ? 0xffffff : hsbToColour(colourway.main[0], Math.min(100, colourway.main[1] * 1.05), colourway.main[2] * 0.62), side: THREE.BackSide, polygonOffset: true, polygonOffsetFactor: line ? 1 : -1, polygonOffsetUnits: line ? 1 : -1 }),
       outline: new THREE.LineBasicMaterial({ color: line ? 0x111111 : hsbToColour(colourway.main[0], Math.min(100, colourway.main[1] * 1.1), colourway.main[2] * 0.72) }),
