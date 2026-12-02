@@ -369,6 +369,35 @@ function buildFace(cell, rand, mats) {
 }
 
 // hinge: a pivot on the shared edge, the face pushed out beyond it
+// the oven rack: a wire shelf like a real one, a square frame with wires
+// running from the door to the back and a bar across underneath, every
+// wire a thin solid with its edges drawn. Built level, centred on 0.
+function buildRack(solid, pen) {
+  const rack = new THREE.Group()
+  const w = S - 0.07 // just inside the walls
+  const bars = []
+  const bar = (sx, sy, sz, x, y, z) => bars.push([sx, sy, sz, x, y, z])
+  const f = 0.018 // the frame's thickness
+  for (const sgn of [-1, 1]) {
+    bar(w, f, f, 0, 0, sgn * (w - f) / 2) // front and back
+    bar(f, f, w, sgn * (w - f) / 2, 0, 0) // the sides
+  }
+  const n = 11
+  for (let i = 1; i < n; i++) bar(0.008, 0.008, w - f, -w / 2 + (w * i) / n, 0, 0) // the wires
+  bar(w - f, 0.011, 0.011, 0, -0.009, 0) // across the middle, underneath
+  const edges = []
+  for (const [sx, sy, sz, x, y, z] of bars) {
+    const geo = new THREE.BoxGeometry(sx, sy, sz)
+    const m = new THREE.Mesh(geo, solid)
+    m.position.set(x, y, z)
+    rack.add(m)
+    const e = new THREE.EdgesGeometry(geo).attributes.position.array
+    for (let i = 0; i < e.length; i += 3) edges.push(e[i] + x, e[i + 1] + y, e[i + 2] + z)
+  }
+  rack.add(new LineSegments2(new LineSegmentsGeometry().setPositions(edges), pen))
+  return rack
+}
+
 function hinged(face, at, out) {
   const pivot = new THREE.Group()
   pivot.position.set(...at)
@@ -431,10 +460,11 @@ export function createFoldOven(container, options = {}) {
   let doorFlapPivots = []
   let doorAngle = doorOpen // degrees the door stands open (0 = shut)
   let spin = 0 // turn about the upright axis, radians
+  let rack = null
 
   // the line look's pen, sized to the picture so a big video frame gets
   // proportionally the same line (about 1.3 pixels on a 1080 wide frame)
-  const penMats = [0.0012].map((k) => {
+  const penMats = [0.0012, 0.0012].map((k) => {
     const m = new LineMaterial({ color: 0x000000, linewidth: 1 })
     m.userData.k = k
     return m
@@ -456,6 +486,7 @@ export function createFoldOven(container, options = {}) {
         for (const m of [o.material || []].flat()) if (!penMats.includes(m)) m.dispose()
       })
     }
+    if (rack) rack.traverse((o) => { if (o.geometry) o.geometry.dispose() })
     const bg = colourway.bg
     const line = options.look === 'line'
     scene.background = options.transparent ? null : line ? new THREE.Color(0xffffff) : hsbToColour(bg[0], bg[1], bg[2] * 0.7)
@@ -534,6 +565,14 @@ export function createFoldOven(container, options = {}) {
     // them leaves the rest of the oven as it was)
     if (cutout) f[8].add(buildHotPlates(seeded(seed + 1), mats))
 
+    // the rack, halfway up inside (the inside of the cube is below the
+    // middle face here, since the oven is built upside down and flipped)
+    const rackPen = penMats[1]
+    rackPen.color.set(line ? 0x000000 : mats.outline.color)
+    rackPen.transparent = true
+    const rackSolid = new THREE.MeshBasicMaterial({ color: line ? 0xffffff : partColour({ shade: [0, 0.15] }, mats), transparent: true, polygonOffset: true, polygonOffsetFactor: 4, polygonOffsetUnits: 24 })
+    rack = cutout ? buildRack(rackSolid, rackPen) : null
+
     // stood on its head, so the door hinges at the bottom and grid 8 (the
     // floor of the net) is the top, carrying the hot plates
     if (cutout) oven.rotation.z = Math.PI
@@ -555,6 +594,17 @@ export function createFoldOven(container, options = {}) {
     pivots.p8.rotation.z = -(Math.PI / 2) * Math.min(1, Math.max(0, fold * 1.25 - 0.25))
     pivots.p2.rotation.x = -a
     pivots.p10.rotation.x = a - (cutout ? (doorAngle * Math.PI) / 180 * fold : 0) // the door, left open
+    // the rack lowers in from above once the walls are mostly up, fading in
+    // as it comes, and is in place before the lid closes over it
+    if (rack) {
+      const p = Math.min(1, Math.max(0, (fold - 0.5) / 0.35))
+      const k = p * p * (3 - 2 * p)
+      if (p > 0 && !rack.parent) oven.add(rack)
+      if (p === 0 && rack.parent) oven.remove(rack)
+      rack.position.y = -S / 2 - 0.9 * (1 - k)
+      const fade = Math.min(1, p * 2.5)
+      rack.children.forEach((c) => (c.material.opacity = fade))
+    }
     // lift as the walls hang down, so the cube always stands on the plinth
     oven.position.y = cutout ? panelThick + 0.001 : panelThick + S * Math.sin(a) + 0.001
   }
