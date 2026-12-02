@@ -3,15 +3,19 @@
 <head>
   <!-- Ghost Kitchen 3D oven, folding up: a little stand-alone animation on a
        loop. The cross lies flat, its sides wrap up into the oven, the door
-       shuts, the whole thing turns once round, then it opens out flat again.
+       shuts, then it opens out flat again.
        ?colour=Cobalt picks one of the 12 blues (otherwise random);
-       ?seed=123 keeps the same oven. Drag to look around. -->
+       ?seed=123 keeps the same oven. The frame is 4:5, for a portrait post
+       (?ratio=9:16 for Reels / Stories / TikTok). -->
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>GHOST KITCHEN oven</title>
   <style>
-    html, body { margin: 0; height: 100%; overflow: hidden; background: #0e1016; }
-    #oven { position: fixed; inset: 0; }
+    /* the animation sits in a portrait frame for social media posts (4:5;
+       ?ratio=9:16 for stories), as big as fits */
+    html, body { margin: 0; height: 100%; overflow: hidden; background: #000; }
+    body { display: grid; place-items: center; }
+    #oven { position: relative; --r: calc(4 / 5); width: min(100vw, 100vh * var(--r)); aspect-ratio: var(--r); background: #0e1016; }
   </style>
   <script type="importmap">
     { "imports": {
@@ -35,7 +39,10 @@
       const f = (n) => { const k = (n + h / 60) % 6; return Math.round(255 * (v - v * s * Math.max(0, Math.min(k, 4 - k, 1)))) }
       return `rgb(${f(5)}, ${f(3)}, ${f(1)})`
     }
-    document.body.style.background = hsb(colourway.bg)
+    const frameEl = document.getElementById('oven')
+    frameEl.style.background = hsb(colourway.bg)
+    const [rw, rh] = (q.get('ratio') || '4:5').split(':').map(Number)
+    if (rw > 0 && rh > 0) frameEl.style.setProperty('--r', rw / rh)
 
     const oven = createFoldOven(document.getElementById('oven'), {
       colourway,
@@ -48,13 +55,11 @@
 
     // the beats, in seconds
     const beats = [
-      ['flat', 1.2],
+      ['flat', 1.8],
       ['fold', 3.6], // the sides wrap up round the middle, the lid last
       ['pause', 0.5],
       ['shut', 1.2], // the door closes
-      ['pause', 0.5],
-      ['spin', 4.5], // one full turn
-      ['pause', 1.0],
+      ['pause', 1.5],
       ['open', 1.0], // the door opens again
       ['unfold', 2.6], // and it all lies back down flat
     ]
@@ -62,18 +67,26 @@
     const ease = (t) => t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2
     const mix = (a, b, t) => a + (b - a) * t
 
-    // the camera eases from framing the flat cross to framing the oven
-    // (further back on a tall, narrow screen, so the cross's width still fits)
+    // The camera starts square on to the flat cross, as in the drawing: the
+    // long arm upright, the patterned side towards you (from underneath,
+    // since the oven stands on its head and the sides fold up). As the sides
+    // fold up it swings round to look down at the oven from above and to one
+    // side. Further back on a narrow screen, so everything still fits.
+    controls.enabled = false
     let netCentre = new THREE.Vector3()
+    const oblique = new THREE.Spherical().setFromVector3(new THREE.Vector3(2.2, 4.2, 3.2))
     const view = (t) => {
       const target = new THREE.Vector3(mix(netCentre.x, 0, t), mix(0, 0.5, t), mix(netCentre.z, 0, t))
-      const dir = camera.position.clone().sub(controls.target).normalize()
-      const narrow = Math.max(1, 1 / camera.aspect)
+      const fit = 0.315 // tan of half the camera's 35 degree view
+      const flatR = Math.max(2.3 / fit, 1.8 / (fit * camera.aspect))
+      const ovenR = Math.max(4.2, 0.95 / (fit * camera.aspect)) // the oven about three quarters of the frame's width
+      const r = mix(flatR, ovenR, t)
+      const polar = mix(Math.PI - 0.001, oblique.phi, t)
+      const around = mix(Math.PI / 2, oblique.theta, t)
+      camera.position.setFromSpherical(new THREE.Spherical(r, polar, around)).add(target)
       controls.target.copy(target)
-      camera.position.copy(target).addScaledVector(dir, mix(7.2, 4.6, t) * narrow)
+      camera.lookAt(target)
     }
-    // start looking down at the flat cross from above and to one side
-    camera.position.set(2.2, 4.2, 3.2)
     // the middle of the flat cross, measured from the oven itself
     oven.setFold(0)
     oven.setFlapAngle(0)
@@ -89,19 +102,17 @@
       const [beat, dur] = beats[i]
       const k = ease(Math.min(1, t / dur))
 
-      let fold = 1, door = 0, spin = 0, flaps = -90
+      let fold = 1, door = 0, flaps = -90
       if (beat === 'flat' && i === 0) { fold = 0; door = doorOpen; flaps = 0 }
       else if (beat === 'fold') { fold = k; door = doorOpen; flaps = -90 * k }
       else if (i === 2) { door = doorOpen }
       else if (beat === 'shut') { door = mix(doorOpen, 0, k) }
-      else if (beat === 'spin') { spin = Math.PI * 2 * k }
       else if (beat === 'open') { door = mix(0, doorOpen, k) }
       else if (beat === 'unfold') { fold = 1 - k; door = doorOpen; flaps = -90 * (1 - k) }
 
       oven.setDoor(door)
       oven.setFold(fold)
       oven.setFlapAngle(flaps)
-      oven.setSpin(spin)
       view(fold)
       requestAnimationFrame(frame)
     }
