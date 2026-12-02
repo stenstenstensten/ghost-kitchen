@@ -2,8 +2,9 @@
 <html lang="en">
 <head>
   <!-- Ghost Kitchen 3D oven, folding up: a little stand-alone animation on a
-       loop. The cross lies flat, its sides wrap up into the oven, the door
-       shuts, then it opens out flat again.
+       loop. The cross lies flat, its sides wrap up into the oven (a rack
+       lowering in), the pan support, knobs and handle drop on, and it ends
+       on the door shutting.
        ?colour=Cobalt picks one of the 12 blues (otherwise random);
        ?seed=123 keeps the same oven; ?look=line draws it as an
        architectural drawing, white with black lines on white, inside a
@@ -86,11 +87,10 @@
     const beats = [
       ['flat', 1.8],
       ['fold', 3.6], // the sides wrap up round the middle, the lid last
-      ['pause', 0.5],
+      ['extras', 1.4], // the pan support, knobs and handle drop on
+      ['pause', 0.4],
       ['shut', 1.2], // the door closes
-      ['pause', 1.5],
-      ['open', 1.0], // the door opens again
-      ['unfold', 2.6], // and it all lies back down flat
+      ['hold', 1.6], // and it ends there
     ]
     const total = beats.reduce((t, [, d]) => t + d, 0)
     const ease = (t) => t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2
@@ -108,6 +108,7 @@
     const oblique = new THREE.Spherical().setFromVector3(new THREE.Vector3(2.2, 4.2, 3.2))
     const measure = (fold, flaps) => {
       oven.setDoor(30)
+      oven.setExtras(fold)
       oven.setFold(fold)
       oven.setFlapAngle(flaps)
       const box = new THREE.Box3().setFromObject(oven.scene)
@@ -166,14 +167,14 @@
       const [beat, dur] = beats[i]
       const k = ease(Math.min(1, t / dur))
 
-      let fold = 1, door = 0, flaps = -90
-      if (beat === 'flat' && i === 0) { fold = 0; door = doorOpen; flaps = 0 }
-      else if (beat === 'fold') { fold = k; door = doorOpen; flaps = -90 * k }
-      else if (i === 2) { door = doorOpen }
-      else if (beat === 'shut') { door = mix(doorOpen, 0, k) }
-      else if (beat === 'open') { door = mix(0, doorOpen, k) }
-      else if (beat === 'unfold') { fold = 1 - k; door = doorOpen; flaps = -90 * (1 - k) }
-
+      // before its beat each thing is at its start, after it at its end
+      const after = (name) => beats.findIndex(([n]) => n === name) < i
+      const during = (name) => beat === name
+      const stage = (name) => (during(name) ? k : after(name) ? 1 : 0)
+      const fold = stage('fold')
+      const door = mix(doorOpen, 0, stage('shut'))
+      const flaps = -90 * fold
+      oven.setExtras(stage('extras'))
       oven.setDoor(door)
       oven.setFold(fold)
       oven.setFlapAngle(flaps)

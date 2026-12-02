@@ -372,30 +372,79 @@ function buildFace(cell, rand, mats) {
 // the oven rack: a wire shelf like a real one, a square frame with wires
 // running from the door to the back and a bar across underneath, every
 // wire a thin solid with its edges drawn. Built level, centred on 0.
+// solid little parts (boxes, discs) with their edges drawn in pen
+const box = (sx, sy, sz, x, y, z, ry = 0) => ({ geo: new THREE.BoxGeometry(sx, sy, sz), pos: [x, y, z], ry })
+function solidParts(parts, solid, pen) {
+  const g = new THREE.Group()
+  const edges = []
+  const v = new THREE.Vector3()
+  for (const { geo, pos, ry } of parts) {
+    const m = new THREE.Mesh(geo, solid)
+    m.position.set(...pos)
+    m.rotation.y = ry || 0
+    m.updateMatrix()
+    g.add(m)
+    const e = new THREE.EdgesGeometry(geo, 30).attributes.position
+    for (let i = 0; i < e.count; i++) {
+      v.fromBufferAttribute(e, i).applyMatrix4(m.matrix)
+      edges.push(v.x, v.y, v.z)
+    }
+  }
+  g.add(new LineSegments2(new LineSegmentsGeometry().setPositions(edges), pen))
+  return g
+}
+
 function buildRack(solid, pen) {
-  const rack = new THREE.Group()
   const w = S - 0.07 // just inside the walls
-  const bars = []
-  const bar = (sx, sy, sz, x, y, z) => bars.push([sx, sy, sz, x, y, z])
   const f = 0.018 // the frame's thickness
+  const bars = []
   for (const sgn of [-1, 1]) {
-    bar(w, f, f, 0, 0, sgn * (w - f) / 2) // front and back
-    bar(f, f, w, sgn * (w - f) / 2, 0, 0) // the sides
+    bars.push(box(w, f, f, 0, 0, sgn * (w - f) / 2)) // front and back
+    bars.push(box(f, f, w - 2 * f, sgn * (w - f) / 2, 0, 0)) // the sides
   }
   const n = 11
-  for (let i = 1; i < n; i++) bar(0.008, 0.008, w - f, -w / 2 + (w * i) / n, 0, 0) // the wires
-  bar(w - f, 0.011, 0.011, 0, -0.009, 0) // across the middle, underneath
-  const edges = []
-  for (const [sx, sy, sz, x, y, z] of bars) {
-    const geo = new THREE.BoxGeometry(sx, sy, sz)
-    const m = new THREE.Mesh(geo, solid)
-    m.position.set(x, y, z)
-    rack.add(m)
-    const e = new THREE.EdgesGeometry(geo).attributes.position.array
-    for (let i = 0; i < e.length; i += 3) edges.push(e[i] + x, e[i + 1] + y, e[i + 2] + z)
+  for (let i = 1; i < n; i++) bars.push(box(0.008, 0.008, w - f, -w / 2 + (w * i) / n, 0, 0)) // the wires
+  bars.push(box(w - f, 0.011, 0.011, 0, -0.009, 0)) // across the middle, underneath
+  return solidParts(bars, solid, pen)
+}
+
+// The finishing touches, as on a real cooker. In the oven's own
+// coordinates (built upside down: y = -S is the top, outside is -y; the
+// door is at z = +S/2).
+// A pan support over the hot plates: a wire frame on four little feet,
+// with a cross dividing it into four, one square over each plate.
+function buildGrill(solid, pen) {
+  const g = 0.78, b = 0.016, h = 0.045, y = -S - h
+  const parts = []
+  for (const sgn of [-1, 1]) {
+    parts.push(box(g, b, b, 0, y, sgn * (g - b) / 2))
+    parts.push(box(b, b, g - 2 * b, sgn * (g - b) / 2, y, 0))
+    for (const sz of [-1, 1]) parts.push(box(b, h, b, sgn * (g - b) / 2, -S - h / 2, sz * (g - b) / 2)) // feet
   }
-  rack.add(new LineSegments2(new LineSegmentsGeometry().setPositions(edges), pen))
-  return rack
+  parts.push(box(g - b, b, b, 0, y, 0))
+  parts.push(box(0.012, 0.012, g - b, 0, y, 0)) // a touch thinner, so the two don't share faces
+  return solidParts(parts, solid, pen)
+}
+// five knobs in a row along the front of the top: a disc with a grip
+function buildKnobs(solid, pen) {
+  const parts = []
+  const turns = [0.4, -0.7, 0, 1.1, -0.3]
+  turns.forEach((ry, i) => {
+    const x = -0.3 + i * 0.15, z = 0.445
+    parts.push({ geo: new THREE.CylinderGeometry(0.034, 0.034, 0.014, 10), pos: [x, -S - 0.007, z] })
+    parts.push(box(0.058, 0.022, 0.016, x, -S - 0.025, z, ry))
+  })
+  return solidParts(parts, solid, pen)
+}
+// a bar handle across the top of the door, on two stand-offs. In the
+// door's own coordinates (outside is +y, the free edge at z = +S/2).
+function buildHandle(solid, pen) {
+  const z = S / 2 - 0.1, out = 0.055
+  return solidParts([
+    box(0.56, 0.026, 0.026, 0, out, z),
+    box(0.022, out, 0.022, -0.25, out / 2, z),
+    box(0.022, out, 0.022, 0.25, out / 2, z),
+  ], solid, pen)
 }
 
 function hinged(face, at, out) {
@@ -461,10 +510,12 @@ export function createFoldOven(container, options = {}) {
   let doorAngle = doorOpen // degrees the door stands open (0 = shut)
   let spin = 0 // turn about the upright axis, radians
   let rack = null
+  let extraParts = []
+  let extras = options.extras ?? 1 // 0 = none yet, 1 = all on
 
   // the line look's pen, sized to the picture so a big video frame gets
   // proportionally the same line (about 1.3 pixels on a 1080 wide frame)
-  const penMats = [0.0012, 0.0012].map((k) => {
+  let penMats = [0.0012].map((k) => {
     const m = new LineMaterial({ color: 0x000000, linewidth: 1 })
     m.userData.k = k
     return m
@@ -486,7 +537,7 @@ export function createFoldOven(container, options = {}) {
         for (const m of [o.material || []].flat()) if (!penMats.includes(m)) m.dispose()
       })
     }
-    if (rack) rack.traverse((o) => { if (o.geometry) o.geometry.dispose() })
+    for (const part of [rack, ...extraParts]) part?.traverse((o) => { if (o.geometry) o.geometry.dispose() })
     const bg = colourway.bg
     const line = options.look === 'line'
     scene.background = options.transparent ? null : line ? new THREE.Color(0xffffff) : hsbToColour(bg[0], bg[1], bg[2] * 0.7)
@@ -567,11 +618,31 @@ export function createFoldOven(container, options = {}) {
 
     // the rack, halfway up inside (the inside of the cube is below the
     // middle face here, since the oven is built upside down and flipped)
-    const rackPen = penMats[1]
-    rackPen.color.set(line ? 0x000000 : mats.outline.color)
-    rackPen.transparent = true
-    const rackSolid = new THREE.MeshBasicMaterial({ color: line ? 0xffffff : partColour({ shade: [0, 0.15] }, mats), transparent: true, polygonOffset: true, polygonOffsetFactor: 4, polygonOffsetUnits: 24 })
-    rack = cutout ? buildRack(rackSolid, rackPen) : null
+    // each moving part gets its own pen and solid, so it can fade in alone
+    penMats = penMats.slice(0, 1)
+    const partMats = () => {
+      const pen = new LineMaterial({ color: line ? 0x000000 : mats.outline.color, linewidth: 1, transparent: true })
+      pen.userData.k = 0.0012
+      penMats.push(pen)
+      const solid = new THREE.MeshBasicMaterial({ color: line ? 0xffffff : partColour({ shade: [0, 0.15] }, mats), transparent: true, polygonOffset: true, polygonOffsetFactor: 4, polygonOffsetUnits: 24 })
+      return [solid, pen]
+    }
+    rack = cutout ? buildRack(...partMats()) : null
+
+    // the handle, knobs and pan support, which drop on once it's folded:
+    // each with where it ends up, and which way is out from there
+    extraParts = []
+    if (cutout) {
+      const add = (part, parent, dir) => {
+        part.userData.home = part.position.clone()
+        part.userData.dir = dir
+        part.userData.parent = parent
+        extraParts.push(part)
+      }
+      add(buildGrill(...partMats()), oven, new THREE.Vector3(0, -1, 0))
+      add(buildKnobs(...partMats()), oven, new THREE.Vector3(0, -1, 0))
+      add(buildHandle(...partMats()), f[10], new THREE.Vector3(0, 1, 0))
+    }
 
     // stood on its head, so the door hinges at the bottom and grid 8 (the
     // floor of the net) is the top, carrying the hot plates
@@ -582,6 +653,23 @@ export function createFoldOven(container, options = {}) {
     setPanels(showPanels)
     setFlapAngle(flapAngle)
     setFold(fold)
+    setExtras(extras)
+  }
+
+  // t from 0 to 1: the pan support, then the knobs, then the handle each
+  // drop in from a little way out, fading in as they come
+  function setExtras(t) {
+    extras = t
+    extraParts.forEach((part, i) => {
+      const p = Math.min(1, Math.max(0, (t - i * 0.25) / 0.5))
+      const k = p * p * (3 - 2 * p)
+      const parent = part.userData.parent
+      if (p > 0 && part.parent !== parent) parent.add(part)
+      if (p === 0 && part.parent) part.parent.remove(part)
+      part.position.copy(part.userData.home).addScaledVector(part.userData.dir, 0.3 * (1 - k))
+      const fade = Math.min(1, p * 2)
+      part.children.forEach((c) => (c.material.opacity = fade))
+    })
   }
 
   function setFold(t) {
@@ -663,6 +751,7 @@ export function createFoldOven(container, options = {}) {
     },
     setPanels,
     setFlapAngle,
+    setExtras,
     // the door: degrees open (0 = shut; the default is doorOpen)
     setDoor(deg) {
       doorAngle = deg
