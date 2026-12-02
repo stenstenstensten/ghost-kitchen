@@ -5,7 +5,8 @@
        loop. The cross lies flat, its sides wrap up into the oven, the door
        shuts, then it opens out flat again.
        ?colour=Cobalt picks one of the 12 blues (otherwise random);
-       ?seed=123 keeps the same oven. The frame is 4:5, for a portrait post
+       ?seed=123 keeps the same oven; ?look=line draws it as an
+       architectural drawing, white with black lines on white. The frame is 4:5, for a portrait post
        (?ratio=9:16 for Reels / Stories / TikTok). -->
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -40,12 +41,15 @@
       return `rgb(${f(5)}, ${f(3)}, ${f(1)})`
     }
     const frameEl = document.getElementById('oven')
-    frameEl.style.background = hsb(colourway.bg)
+    const look = q.get('look') || ''
+    frameEl.style.background = look === 'line' ? '#fff' : hsb(colourway.bg)
+    if (look === 'line') document.body.style.background = '#fff'
     const [rw, rh] = (q.get('ratio') || '4:5').split(':').map(Number)
     if (rw > 0 && rh > 0) frameEl.style.setProperty('--r', rw / rh)
 
     const oven = createFoldOven(document.getElementById('oven'), {
       colourway,
+      look,
       seed: q.get('seed') ? Number(q.get('seed')) : undefined,
       transparent: true,
       zoom: false,

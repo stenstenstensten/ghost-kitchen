@@ -194,6 +194,7 @@ function visibleParts(shapes) {
 }
 
 function partColour(sh, mats) {
+  if (mats.line) return mats.paper
   if (sh.colour) return sh.colour
   const [m0, m1, m2] = mats.main
   return hsbToColour(m0, Math.min(100, Math.max(0, m1 * (1 + sh.shade[0]))), Math.min(100, Math.max(0, m2 * (1 + sh.shade[1]))))
@@ -219,7 +220,15 @@ function addSheet(parent, shapes, mats, lift = 0, clip = false) {
       all = all.length ? polygonClipping.union(all, polys) : polys
     } catch (e) {}
     if (!polys.length) continue
-    const cap = new THREE.MeshBasicMaterial({ color: partColour(part.shape, mats), polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 })
+    // the line look: every piece drawn round in black, so the modules read
+    // as line work; the sheets sit a hair behind their lines
+    if (mats.line) {
+      for (const poly of polys) for (const r of poly) {
+        parent.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(r.map(([x, y]) => new THREE.Vector3(x, lift, y))), mats.outline))
+      }
+    }
+    const off = mats.line ? 1 : -1
+    const cap = new THREE.MeshBasicMaterial({ color: partColour(part.shape, mats), polygonOffset: true, polygonOffsetFactor: off, polygonOffsetUnits: off })
     for (const poly of polys) {
       const geo = new THREE.ShapeGeometry(polyShape(poly))
       // the front in the part's own colour, the back (seen from inside the
@@ -234,7 +243,7 @@ function addSheet(parent, shapes, mats, lift = 0, clip = false) {
   }
   // no thickness: just a fine flat outline round the sheet's cut edges, so
   // a face seen edge-on still shows as a line
-  for (const poly of all) {
+  if (!mats.line) for (const poly of all) {
     for (const r of poly) {
       const pts = r.map(([x, y]) => new THREE.Vector3(x, lift + 0.0005, y))
       parent.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts), mats.outline))
@@ -347,7 +356,8 @@ export function createFoldOven(container, options = {}) {
   let colourway = options.colourway || colourways[1]
   let seed = options.seed ?? Math.floor(Math.random() * 1e9)
 
-  // options: transparent (no background, for sitting on a page), spin
+  // options: look ('line' = an architectural drawing: white sheets drawn
+  // round in black on white), transparent (no background, for sitting on a page), spin
   // (turns slowly by itself), zoom (false stops scroll/pinch zooming),
   // distance (camera distance; smaller = the oven fills more of the frame)
   const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: !!options.transparent })
@@ -406,15 +416,18 @@ export function createFoldOven(container, options = {}) {
       })
     }
     const bg = colourway.bg
-    scene.background = options.transparent ? null : hsbToColour(bg[0], bg[1], bg[2] * 0.7)
+    const line = options.look === 'line'
+    scene.background = options.transparent ? null : line ? new THREE.Color(0xffffff) : hsbToColour(bg[0], bg[1], bg[2] * 0.7)
     const mats = {
       main: colourway.main,
       panel: new THREE.MeshStandardMaterial({ color: hsbToColour(bg[0], bg[1], bg[2] * 1.6), roughness: 0.85 }),
       gap: new THREE.MeshStandardMaterial({ color: hsbToColour(bg[0], bg[1], bg[2]), roughness: 0.85 }),
       cutout,
+      line,
+      paper: new THREE.Color(0xffffff),
       // the cut edges of every sheet: one darker flat blue
-      back: new THREE.MeshBasicMaterial({ color: hsbToColour(colourway.main[0], Math.min(100, colourway.main[1] * 1.05), colourway.main[2] * 0.62), side: THREE.BackSide, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 }),
-      outline: new THREE.LineBasicMaterial({ color: hsbToColour(colourway.main[0], Math.min(100, colourway.main[1] * 1.1), colourway.main[2] * 0.72) }),
+      back: new THREE.MeshBasicMaterial({ color: line ? 0xffffff : hsbToColour(colourway.main[0], Math.min(100, colourway.main[1] * 1.05), colourway.main[2] * 0.62), side: THREE.BackSide, polygonOffset: true, polygonOffsetFactor: line ? 1 : -1, polygonOffsetUnits: line ? 1 : -1 }),
+      outline: new THREE.LineBasicMaterial({ color: line ? 0x111111 : hsbToColour(colourway.main[0], Math.min(100, colourway.main[1] * 1.1), colourway.main[2] * 0.72) }),
     }
 
     const rand = seeded(seed)
@@ -563,6 +576,7 @@ export function createFoldOven(container, options = {}) {
     camera,
     controls,
     scene,
+    renderer,
     setColourway(cw) {
       colourway = cw
       build()
