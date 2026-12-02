@@ -502,6 +502,9 @@ export function createFoldOven(container, options = {}) {
     // hinged a hair inside the edge, so once folded in a flap sits just
     // inside the neighbouring face instead of in the same plane (flicker)
     const e = S / 2 - 0.012
+    // and a hair below the face, so lying flat its overlap with the face
+    // isn't in the same plane either (the flicker as it unfolds)
+    const under = -0.003
     for (const cell of [5, 7]) {
       for (const side of ['top', 'bottom']) {
         const flap = buildFace('flap-' + side, rand, mats)
@@ -513,7 +516,7 @@ export function createFoldOven(container, options = {}) {
           flap.rotation.y = Math.PI // 'bottom' flaps grow towards +z; turn them to grow towards -z first
           turned.rotation.y = -dir * Math.PI / 2 // now growing out past the door's side edge
           const pivot = new THREE.Group()
-          pivot.position.x = dir * e
+          pivot.position.set(dir * e, under, 0)
           pivot.userData.dir = dir // folded in at right angles by setFlapAngle()
           pivot.add(turned)
           f[10].add(pivot)
@@ -521,6 +524,7 @@ export function createFoldOven(container, options = {}) {
           continue
         }
         const pivot = hinged(flap, [0, 0, side === 'top' ? -e : e], [0, 0, 0])
+        pivot.position.y = under
         pivot.userData.side = side
         f[cell].add(pivot)
         flapPivots.push(pivot)

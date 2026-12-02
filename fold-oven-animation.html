@@ -6,7 +6,8 @@
        shuts, then it opens out flat again.
        ?colour=Cobalt picks one of the 12 blues (otherwise random);
        ?seed=123 keeps the same oven; ?look=line draws it as an
-       architectural drawing, white with black lines on white. The frame is 4:5, for a portrait post
+       architectural drawing, white with black lines on white, inside a
+       double border (?border=0 leaves it off, ?border=1 adds it to any look). The frame is 4:5, for a portrait post
        (?ratio=9:16 for Reels / Stories / TikTok). -->
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -16,6 +17,7 @@
        ?ratio=9:16 for stories), as big as fits */
     html, body { margin: 0; height: 100%; overflow: hidden; background: #000; }
     body { display: grid; place-items: center; }
+    #border { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
     #oven { position: relative; --r: calc(4 / 5); width: min(100vw, 100vh * var(--r)); aspect-ratio: var(--r); background: #0e1016; }
   </style>
   <script type="importmap">
@@ -47,6 +49,20 @@
     const [rw, rh] = (q.get('ratio') || '4:5').split(':').map(Number)
     if (rw > 0 && rh > 0) frameEl.style.setProperty('--r', rw / rh)
 
+    // the line look's double border, like a drawing sheet's: a heavier
+    // outer line and a fine inner one, sized to the frame. Drawn over the
+    // 3D picture here, and onto each frame when making a video.
+    const border = (q.get('border') ?? (look === 'line' ? '1' : '0')) !== '0'
+    function drawBorder(ctx, w, h) {
+      if (!border) return
+      ctx.strokeStyle = '#000'
+      for (const [inset, width] of [[0.035, 0.0045], [0.047, 0.002]]) {
+        const i = w * inset, lw = Math.max(1, w * width)
+        ctx.lineWidth = lw
+        ctx.strokeRect(i, i, w - 2 * i, h - 2 * i)
+      }
+    }
+
     const oven = createFoldOven(document.getElementById('oven'), {
       colourway,
       look,
@@ -56,6 +72,15 @@
       fold: 0,
     })
     const { camera, controls } = oven
+    const borderEl = document.createElement('canvas')
+    borderEl.id = 'border'
+    frameEl.appendChild(borderEl)
+    new ResizeObserver(() => {
+      const dpr = window.devicePixelRatio || 1
+      borderEl.width = Math.round(frameEl.clientWidth * dpr)
+      borderEl.height = Math.round(frameEl.clientHeight * dpr)
+      drawBorder(borderEl.getContext('2d'), borderEl.width, borderEl.height)
+    }).observe(frameEl)
 
     // the beats, in seconds
     const beats = [
@@ -75,26 +100,56 @@
     // long arm upright, the patterned side towards you (from underneath,
     // since the oven stands on its head and the sides fold up). As the sides
     // fold up it swings round to look down at the oven from above and to one
-    // side. Further back on a narrow screen, so everything still fits.
+    // side. Each end is measured from the oven itself (the open door
+    // included) and the camera stands just far enough back to fit it inside
+    // the frame, whatever its shape.
     controls.enabled = false
-    let netCentre = new THREE.Vector3()
+    const flatDir = { phi: Math.PI - 0.001, theta: Math.PI / 2 }
     const oblique = new THREE.Spherical().setFromVector3(new THREE.Vector3(2.2, 4.2, 3.2))
+    const measure = (fold, flaps) => {
+      oven.setDoor(30)
+      oven.setFold(fold)
+      oven.setFlapAngle(flaps)
+      const box = new THREE.Box3().setFromObject(oven.scene)
+      const corners = []
+      for (const x of [box.min.x, box.max.x]) for (const y of [box.min.y, box.max.y]) for (const z of [box.min.z, box.max.z]) corners.push(new THREE.Vector3(x, y, z))
+      return { centre: box.getCenter(new THREE.Vector3()), corners }
+    }
+    const flat = measure(0, 0)
+    const shut = measure(1, -90)
+    // how far back to stand, looking at shape from this direction, so it
+    // fills no more than `room` of the frame (1 = edge to edge)
+    const fits = new Map()
+    const fitDistance = (shape, dir, room) => {
+      const key = [shape === flat, camera.aspect.toFixed(4)].join()
+      if (fits.has(key)) return fits.get(key)
+      let d = 6
+      const v = new THREE.Vector3()
+      for (let i = 0; i < 8; i++) {
+        camera.position.setFromSpherical(new THREE.Spherical(d, dir.phi, dir.theta)).add(shape.centre)
+        camera.lookAt(shape.centre)
+        camera.updateMatrixWorld()
+        let most = 0
+        for (const c of shape.corners) {
+          v.copy(c).project(camera)
+          most = Math.max(most, Math.abs(v.x), Math.abs(v.y))
+        }
+        d *= most / room
+      }
+      fits.set(key, d)
+      return d
+    }
+    // room inside the border (the line look) or to the frame's edge
+    const room = 0.8
     const view = (t) => {
-      const target = new THREE.Vector3(mix(netCentre.x, 0, t), mix(0, 0.5, t), mix(netCentre.z, 0, t))
-      const fit = 0.315 // tan of half the camera's 35 degree view
-      const flatR = Math.max(2.3 / fit, 1.8 / (fit * camera.aspect))
-      const ovenR = Math.max(4.2, 0.95 / (fit * camera.aspect)) // the oven about three quarters of the frame's width
-      const r = mix(flatR, ovenR, t)
-      const polar = mix(Math.PI - 0.001, oblique.phi, t)
-      const around = mix(Math.PI / 2, oblique.theta, t)
+      const target = flat.centre.clone().lerp(shut.centre, t)
+      const r = mix(fitDistance(flat, flatDir, room), fitDistance(shut, oblique, room), t)
+      const polar = mix(flatDir.phi, oblique.phi, t)
+      const around = mix(flatDir.theta, oblique.theta, t)
       camera.position.setFromSpherical(new THREE.Spherical(r, polar, around)).add(target)
       controls.target.copy(target)
       camera.lookAt(target)
     }
-    // the middle of the flat cross, measured from the oven itself
-    oven.setFold(0)
-    oven.setFlapAngle(0)
-    new THREE.Box3().setFromObject(oven.scene).getCenter(netCentre)
     view(0)
 
     const doorOpen = 30
@@ -127,7 +182,7 @@
       requestAnimationFrame(frame)
     }
     // for making a video of it frame by frame
-    window.ghostOven = { pose, total, oven, camera, pause: (p) => (paused = p) }
+    window.ghostOven = { pose, total, oven, camera, drawBorder, pause: (p) => (paused = p) }
     requestAnimationFrame(frame)
   </script>
 </body>
