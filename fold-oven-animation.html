@@ -3,7 +3,8 @@
 <head>
   <!-- Ghost Kitchen 3D oven, folding up: a little stand-alone animation on a
        loop. The cross lies flat, its sides wrap up into the oven (a rack
-       lowering in), the pan support, knobs and handle drop on, and it ends
+       lowering in), the knobs and handle go on, pots and pans fall from
+       the sky onto the hot plates, and it ends
        on the door shutting.
        ?colour=Cobalt picks one of the 12 blues (otherwise random);
        ?seed=123 keeps the same oven; ?look=line draws it as an
@@ -56,6 +57,11 @@
     const border = (q.get('border') ?? (look === 'line' ? '1' : '0')) !== '0'
     function drawBorder(ctx, w, h) {
       if (!border) return
+      // the margin outside the border is plain paper, so things coming in
+      // from off the sheet appear from behind it
+      const m = w * 0.035
+      ctx.fillStyle = look === 'line' ? '#fff' : getComputedStyle(frameEl).backgroundColor
+      ctx.fillRect(0, 0, w, m); ctx.fillRect(0, h - m, w, m); ctx.fillRect(0, 0, m, h); ctx.fillRect(w - m, 0, m, h)
       ctx.strokeStyle = '#000'
       for (const [inset, width] of [[0.035, 0.0045], [0.047, 0.002]]) {
         const i = w * inset, lw = Math.max(1, w * width)
@@ -87,7 +93,7 @@
     const beats = [
       ['flat', 1.8],
       ['fold', 3.6], // the sides wrap up round the middle, the lid last
-      ['extras', 1.4], // the pan support, knobs and handle drop on
+      ['extras', 3.2], // the knobs and handle go on, then pots and pans fall from the sky
       ['pause', 0.4],
       ['shut', 1.2], // the door closes
       ['hold', 1.6], // and it ends there

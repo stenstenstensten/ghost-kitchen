@@ -374,14 +374,27 @@ function buildFace(cell, rand, mats) {
 // wire a thin solid with its edges drawn. Built level, centred on 0.
 // solid little parts (boxes, discs) with their edges drawn in pen
 const box = (sx, sy, sz, x, y, z, ry = 0) => ({ geo: new THREE.BoxGeometry(sx, sy, sz), pos: [x, y, z], ry })
+// a chamfered square, like the oven's pieces, w across with corners cut by c
+const chamfer = (w, c) => {
+  const h = w / 2
+  return [[-h + c, -h], [h - c, -h], [h, -h + c], [h, h - c], [h - c, h], [-h + c, h], [-h, h - c], [-h, -h + c]]
+}
+const shapeOf = (pts, hole) => {
+  const sh = new THREE.Shape(pts.map(([x, y]) => new THREE.Vector2(x, y)))
+  if (hole) sh.holes.push(new THREE.Path(hole.map(([x, y]) => new THREE.Vector2(x, y)).reverse()))
+  return sh
+}
+// a flat shape stood up as a solid h tall, its bottom at height y (upwards
+// is -y, the oven being built upside down)
+const prism = (shape, h, x, y, z) => ({ geo: new THREE.ExtrudeGeometry(shape, { depth: h, bevelEnabled: false }), pos: [x, y, z], rx: Math.PI / 2 })
 function solidParts(parts, solid, pen) {
   const g = new THREE.Group()
   const edges = []
   const v = new THREE.Vector3()
-  for (const { geo, pos, ry } of parts) {
+  for (const { geo, pos, rx, ry } of parts) {
     const m = new THREE.Mesh(geo, solid)
     m.position.set(...pos)
-    m.rotation.y = ry || 0
+    m.rotation.set(rx || 0, ry || 0, 0)
     m.updateMatrix()
     g.add(m)
     const e = new THREE.EdgesGeometry(geo, 30).attributes.position
@@ -411,18 +424,33 @@ function buildRack(solid, pen) {
 // The finishing touches, as on a real cooker. In the oven's own
 // coordinates (built upside down: y = -S is the top, outside is -y; the
 // door is at z = +S/2).
-// A pan support over the hot plates: a wire frame on four little feet,
-// with a cross dividing it into four, one square over each plate.
-function buildGrill(solid, pen) {
-  const g = 0.78, b = 0.016, h = 0.045, y = -S - h
-  const parts = []
-  for (const sgn of [-1, 1]) {
-    parts.push(box(g, b, b, 0, y, sgn * (g - b) / 2))
-    parts.push(box(b, b, g - 2 * b, sgn * (g - b) / 2, y, 0))
-    for (const sz of [-1, 1]) parts.push(box(b, h, b, sgn * (g - b) / 2, -S - h / 2, sz * (g - b) / 2)) // feet
+// Pots and pans for the hot plates, abstract, out of the oven's chamfered
+// shapes: open ones with a wall and a floor, or lidded with a knob; long
+// handles pointing out over the side, little lugs on the big pots.
+function buildPot(kind, cx, cz, solid, pen) {
+  const sx = Math.sign(cx) || 1
+  const y0 = -S - 0.005 // sitting on the plate
+  const k = {
+    stock: { w: 0.21, h: 0.17, lid: false, lugs: true, handle: 0 },
+    lidded: { w: 0.2, h: 0.12, lid: true, lugs: true, handle: 0 },
+    sauce: { w: 0.17, h: 0.1, lid: false, lugs: false, handle: 0.22 },
+    fry: { w: 0.24, h: 0.035, lid: false, lugs: false, handle: 0.26 },
+  }[kind]
+  const c = k.w * 0.24, wall = 0.012
+  const parts = [
+    prism(shapeOf(chamfer(k.w, c)), 0.014, cx, y0, cz), // the floor
+    prism(shapeOf(chamfer(k.w, c), chamfer(k.w - 2 * wall, c * 0.8)), k.h - 0.002, cx, y0 - 0.002, cz), // the wall
+  ]
+  const top = y0 - k.h
+  if (k.lid) {
+    parts.push(prism(shapeOf(chamfer(k.w + 0.016, c)), 0.014, cx, top - 0.001, cz))
+    parts.push(box(0.05, 0.025, 0.05, cx, top - 0.015 - 0.0125, cz))
   }
-  parts.push(box(g - b, b, b, 0, y, 0))
-  parts.push(box(0.012, 0.012, g - b, 0, y, 0)) // a touch thinner, so the two don't share faces
+  if (k.lugs) for (const s of [-1, 1]) parts.push(box(0.035, 0.018, 0.07, cx + s * (k.w / 2 + 0.014), top + 0.03, cz))
+  if (k.handle) {
+    const L = k.handle
+    parts.push(box(L, 0.018, 0.026, cx + sx * (k.w / 2 + L / 2 - 0.004), kind === 'fry' ? top + 0.012 : top + 0.025, cz))
+  }
   return solidParts(parts, solid, pen)
 }
 // five knobs in a row along the front of the top: a disc with a grip
@@ -633,15 +661,25 @@ export function createFoldOven(container, options = {}) {
     // each with where it ends up, and which way is out from there
     extraParts = []
     if (cutout) {
-      const add = (part, parent, dir) => {
+      const add = (part, parent, dir, how = {}) => {
         part.userData.home = part.position.clone()
         part.userData.dir = dir
         part.userData.parent = parent
+        part.userData.dist = how.dist ?? 0.3
+        part.userData.fall = !!how.fall
         extraParts.push(part)
       }
-      add(buildGrill(...partMats()), oven, new THREE.Vector3(0, -1, 0))
       add(buildKnobs(...partMats()), oven, new THREE.Vector3(0, -1, 0))
       add(buildHandle(...partMats()), f[10], new THREE.Vector3(0, 1, 0))
+      // then the pots and pans fall out of the sky onto the plates, one
+      // after another, in an order of their own
+      const potMats = partMats()
+      const kinds = ['stock', 'lidded', 'sauce', 'fry']
+      const potRand = seeded(seed + 2)
+      kinds.sort(() => potRand() - 0.5)
+      ;[[-0.2, -0.2], [0.2, 0.2], [0.2, -0.2], [-0.2, 0.2]].forEach(([cx, cz], i) => {
+        add(buildPot(kinds[i], cx, cz, ...potMats), oven, new THREE.Vector3(0, -1, 0), { dist: 3.2, fall: true })
+      })
     }
 
     // stood on its head, so the door hinges at the bottom and grid 8 (the
@@ -656,18 +694,21 @@ export function createFoldOven(container, options = {}) {
     setExtras(extras)
   }
 
-  // t from 0 to 1: the pan support, then the knobs, then the handle each
-  // drop in from a little way out, fading in as they come
+  // t from 0 to 1: the knobs, then the handle drop in from a little way
+  // out, fading in as they come; then the pots and pans fall from the sky
+  // (from behind the border), speeding up as they drop
   function setExtras(t) {
     extras = t
+    const n = extraParts.length
     extraParts.forEach((part, i) => {
-      const p = Math.min(1, Math.max(0, (t - i * 0.25) / 0.5))
-      const k = p * p * (3 - 2 * p)
+      const len = part.userData.fall ? 0.22 : 0.3
+      const p = Math.min(1, Math.max(0, (t - (i / Math.max(1, n - 1)) * (1 - len)) / len))
+      const k = part.userData.fall ? 1 - p * p : 1 - p * p * (3 - 2 * p)
       const parent = part.userData.parent
       if (p > 0 && part.parent !== parent) parent.add(part)
       if (p === 0 && part.parent) part.parent.remove(part)
-      part.position.copy(part.userData.home).addScaledVector(part.userData.dir, 0.3 * (1 - k))
-      const fade = Math.min(1, p * 2)
+      part.position.copy(part.userData.home).addScaledVector(part.userData.dir, part.userData.dist * k)
+      const fade = part.userData.fall ? 1 : Math.min(1, p * 2)
       part.children.forEach((c) => (c.material.opacity = fade))
     })
   }
