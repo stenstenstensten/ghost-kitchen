@@ -209,6 +209,72 @@ const polyShape = ([outer, ...holes]) => {
   return sh
 }
 
+// Stitching, as in the sketch: short parallel dashes laddered across the
+// narrow gaps between a face's pieces, each dash square across the line
+// from one piece to the other. The gaps are the face's empty space; from
+// the middle of each piece edge a line is run straight across it, and where
+// it reaches another piece (not the face's edge) close enough, that's a
+// crossing. The longest crossings get a ladder, spread out, a few a face.
+function stitches(islands, lift) {
+  const h = S / 2, on = (v) => Math.abs(Math.abs(v) - h) < 1e-4
+  const square = [[[-h, -h], [h, -h], [h, h], [-h, h], [-h, -h]]]
+  let free = []
+  try { free = polygonClipping.difference(square, islands) } catch (e) { return [] }
+  const found = []
+  for (const poly of free) {
+    const edges = []
+    for (const r of poly) for (let i = 0; i < r.length - 1; i++) {
+      const [ax, ay] = r[i], [bx, by] = r[i + 1]
+      edges.push([ax, ay, bx, by, (on(ax) && on(bx) && ax === bx) || (on(ay) && on(by) && ay === by)])
+    }
+    const inside = (x, y) => {
+      let n = 0
+      for (const [ax, ay, bx, by] of edges) if (ay > y !== by > y && x < ((bx - ax) * (y - ay)) / (by - ay) + ax) n++
+      return n % 2 === 1
+    }
+    edges.forEach(([ax, ay, bx, by, rim], i) => {
+      const len = Math.hypot(bx - ax, by - ay)
+      if (rim || len < 0.03) return
+      const mx = (ax + bx) / 2, my = (ay + by) / 2
+      for (const sgn of [-1, 1]) {
+        const nx = (-(by - ay) / len) * sgn, ny = ((bx - ax) / len) * sgn
+        if (!inside(mx + nx * 0.004, my + ny * 0.004)) continue
+        let hit = Infinity, hitRim = false
+        edges.forEach(([cx, cy, dx, dy, r2], j) => {
+          if (j === i) return
+          const ex = dx - cx, ey = dy - cy
+          const den = nx * ey - ny * ex
+          if (Math.abs(den) < 1e-9) return
+          const t = ((cx - mx) * ey - (cy - my) * ex) / den
+          const u = ((cx - mx) * ny - (cy - my) * nx) / den
+          if (t > 1e-4 && u >= 0 && u <= 1 && t < hit) { hit = t; hitRim = r2 }
+        })
+        if (!hitRim && hit >= 0.1 && hit <= 0.3) found.push([hit, [mx, my], [mx + nx * hit, my + ny * hit]])
+      }
+    })
+  }
+  // the longest ladders first, none too near another
+  found.sort((a, b) => b[0] - a[0])
+  const kept = []
+  for (const f of found) {
+    const cx = (f[1][0] + f[2][0]) / 2, cy = (f[1][1] + f[2][1]) / 2
+    if (kept.every((k) => Math.hypot(k.cx - cx, k.cy - cy) > 0.16)) kept.push({ f, cx, cy })
+    if (kept.length === 6) break
+  }
+  const segs = []
+  for (const { f: [gap, P, Q] } of kept) {
+    const ux = (Q[0] - P[0]) / gap, uy = (Q[1] - P[1]) / gap
+    const half = 0.026, step = 0.044, edge = 0.02
+    const count = Math.max(1, Math.floor((gap - 2 * edge) / step) + 1)
+    const start = (gap - (count - 1) * step) / 2
+    for (let k = 0; k < count; k++) {
+      const cx = P[0] + ux * (start + k * step), cy = P[1] + uy * (start + k * step)
+      segs.push(cx - uy * half, lift, cy + ux * half, cx + uy * half, lift, cy - ux * half)
+    }
+  }
+  return segs
+}
+
 // adds the visible parts of shapes to parent, completely flat: each part
 // in its own flat colour at height lift, no thickness, no light or shade,
 // and one fine outline round the sheet as a whole. clip: trim the sheet to
@@ -244,6 +310,11 @@ function addSheet(parent, shapes, mats, lift = 0, clip = false) {
   }
   // no thickness: just a fine flat outline round the sheet's cut edges, so
   // a face seen edge-on still shows as a line
+  // the stitches across the gaps between a face's pieces
+  if (clip && mats.stitchPen) {
+    const st = stitches(all, lift)
+    if (st.length) parent.add(new LineSegments2(new LineSegmentsGeometry().setPositions(st), mats.stitchPen))
+  }
   if (mats.line) {
     const segs = (rings) => {
       const out = []
@@ -569,7 +640,15 @@ export function createFoldOven(container, options = {}) {
     const bg = colourway.bg
     const line = options.look === 'line'
     scene.background = options.transparent ? null : line ? new THREE.Color(0xffffff) : hsbToColour(bg[0], bg[1], bg[2] * 0.7)
+    // the pens: the sheets' own first; the stitches' bolder one, black on
+    // the line look, a pale blue on blue (they cross dark holes); the moving
+    // parts' added below
+    penMats = penMats.slice(0, 1)
+    const stitchPen = new LineMaterial({ color: line ? 0x000000 : hsbToColour(colourway.main[0], colourway.main[1] * 0.45, 96), linewidth: 1 })
+    stitchPen.userData.k = 0.0026
+    penMats.push(stitchPen)
     const mats = {
+      stitchPen,
       main: colourway.main,
       panel: new THREE.MeshStandardMaterial({ color: hsbToColour(bg[0], bg[1], bg[2] * 1.6), roughness: 0.85 }),
       gap: new THREE.MeshStandardMaterial({ color: hsbToColour(bg[0], bg[1], bg[2]), roughness: 0.85 }),
@@ -647,7 +726,6 @@ export function createFoldOven(container, options = {}) {
     // the rack, halfway up inside (the inside of the cube is below the
     // middle face here, since the oven is built upside down and flipped)
     // each moving part gets its own pen and solid, so it can fade in alone
-    penMats = penMats.slice(0, 1)
     const partMats = () => {
       const pen = new LineMaterial({ color: line ? 0x000000 : mats.outline.color, linewidth: 1, transparent: true })
       pen.userData.k = 0.0012
