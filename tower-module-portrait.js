@@ -415,7 +415,10 @@ function generateArt() {
 // w/h include the white gap and outline round it.
 function cartoonBox(k, spot) {
   let placement = cartoonPlacements[k % cartoonPlacements.length]
-  let size = spot.h * 1.0
+  // a cartoon can ask to be drawn bigger (e.g. the pile of peas)
+  let name = recipe && recipe.icons ? recipe.icons[k] : null
+  let scale = (cartoons[name] && cartoons[name].scale) || 1
+  let size = spot.h * scale
   let offset = spot.w / 2 + size * 0.75
   let cx = spot.x + (placement === 'above' ? -offset : offset)
   return { x: cx, y: spot.y, w: size * 1.4, h: size * 1.4, size }

@@ -644,4 +644,25 @@ let cartoons = {
     ],
     colours: { g: [110, 55, 50], r: [355, 80, 78], h: [355, 50, 95] },
   },
+  peas: {
+    // a big pile: pods and loose peas, drawn larger than other cartoons
+    scale: 1.7,
+    grid: [
+      'd..pppppp...d.',
+      '..pdpdpdpp....',
+      'd..pppppp..d.d',
+      '.d.....d......',
+      '...d.d....pppp',
+      'd.......dpdpdp',
+      '..pppppp..pppp',
+      '.pdpdpdpp...d.',
+      '..pppppp.d....',
+      'd.d...d....d.d',
+      '...d.pppppp...',
+      '.d..pdpdpdpp.d',
+      '.....pppppp...',
+      'd..d...d...d..',
+    ],
+    colours: { p: [95, 45, 72], d: [110, 75, 58] },
+  },
 }
