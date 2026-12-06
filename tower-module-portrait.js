@@ -341,7 +341,19 @@ function generateArt() {
       maxY: gridTop + cellH * rows,
     }
 
-    for (let i = 0; i < 12; i++) {
+    // one bauble per recipe step (12). Each step's cartoon sits above or
+    // below its bauble, so a spot is only taken if that cartoon also fits
+    // inside the drawing without landing on another bauble or cartoon. If
+    // the drawing is too crowded for that, the cartoon test is dropped
+    // rather than leave a step without a bauble.
+    let stepCount = recipe && recipe.steps ? recipe.steps.length : 12
+    let cartoonBoxes = []
+    let tries = 0
+    while (razorObjects.length < stepCount && tries < 60) {
+      tries++
+      let k = razorObjects.length
+      let strict = tries <= 40
+      let taken = razorObjects.concat(cartoonBoxes)
       let spot = findOpenSpot(
         maxRazorW,
         maxRazorH,
@@ -349,15 +361,26 @@ function generateArt() {
         minRazorH,
         whiteThreshold,
         mainGridBounds,
-        razorObjects,
+        taken,
+        (sp) => {
+          if (!strict || !showCartoons) return true
+          let cb = cartoonBox(k, sp)
+          if (cb.x - cb.w / 2 < 0 || cb.x + cb.w / 2 > width) return false
+          if (cb.y - cb.h / 2 < mainGridBounds.minY || cb.y + cb.h / 2 > mainGridBounds.maxY) return false
+          for (let o of taken) {
+            if (boxesOverlap(cb.x, cb.y, cb.w, cb.h, o.x, o.y, o.w, o.h)) return false
+          }
+          return true
+        },
       )
       if (!spot) continue
 
+      let i = k // palette and placement follow the step number
       // renderRazorRingTower (the circular/capsule one) is on hold — keeping
       // the function defined for later, just not in the current distribution
       renderRazorNotchTower(spot.x, spot.y, spot.w, spot.h, 0, i)
       razorObjects.push({ x: spot.x, y: spot.y, w: spot.w, h: spot.h })
-      //drawRazorLabel(spot.x, spot.y, spot.w, spot.h, razorObjects.length)
+      cartoonBoxes.push(cartoonBox(k, spot))
 
       loadPixels() // refresh so we can trace this object's own edges, and so the next spot search sees it too
 
@@ -367,12 +390,15 @@ function generateArt() {
           spot.y,
           spot.w,
           spot.h,
-          razorPalettes[i][0],
+          razorPalettes[i % razorPalettes.length][0],
         )
         loadPixels() // the outline itself changed pixels — refresh again
       }
 
-      if (showCartoons) bakeCartoon(razorObjects.length - 1, spot)
+      if (showCartoons) bakeCartoon(k, spot)
+    }
+    if (razorObjects.length < stepCount) {
+      console.warn('Only placed ' + razorObjects.length + ' of ' + stepCount + ' baubles')
     }
   }
 
@@ -384,15 +410,27 @@ function generateArt() {
 // 'slugs' can wrap around it like everything else. Steps take turns: above
 // the bauble, then below it. Each gets a white knockout round it and then
 // its own traced outline.
-function bakeCartoon(k, spot) {
-  let name = recipe && recipe.icons ? recipe.icons[k] : null
-  if (!cartoons[name]) return
+// where step k's cartoon goes for a bauble at spot: above or below it on
+// screen (on the landscape canvas, up is -x), as big as the bauble is wide.
+// w/h include the white gap and outline round it.
+function cartoonBox(k, spot) {
   let placement = cartoonPlacements[k % cartoonPlacements.length]
-  // on screen, up is the landscape canvas's -x direction
   let size = spot.h * 1.0
   let offset = spot.w / 2 + size * 0.75
   let cx = spot.x + (placement === 'above' ? -offset : offset)
-  let cy = spot.y
+  return { x: cx, y: spot.y, w: size * 1.4, h: size * 1.4, size }
+}
+
+function bakeCartoon(k, spot) {
+  let name = recipe && recipe.icons ? recipe.icons[k] : null
+  if (!cartoons[name]) {
+    if (name) console.warn('No cartoon called "' + name + '" (step ' + (k + 1) + ')')
+    return
+  }
+  let box = cartoonBox(k, spot)
+  let size = box.size
+  let cx = box.x
+  let cy = box.y
 
   // white knockout: the cartoon's own shape in white, spread out a little
   // in every direction, so there's a clean gap for the outline to sit in
@@ -1704,6 +1742,7 @@ function findOpenSpot(
   whiteThreshold,
   bounds,
   placedObjects,
+  accept,
 ) {
   let minX = bounds ? bounds.minX : 0
   let maxX = bounds ? bounds.maxX : width
@@ -1733,7 +1772,9 @@ function findOpenSpot(
 
       let result = isAreaUniform(cx, cy, w, h, whiteThreshold, bounds)
       if (result.ok) {
-        return { x: cx, y: cy, w, h, onWhite: !result.isSolid }
+        let spot = { x: cx, y: cy, w, h, onWhite: !result.isSolid }
+        // optional extra test (e.g. room for the step's cartoon)
+        if (!accept || accept(spot)) return spot
       }
     }
   }
