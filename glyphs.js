@@ -612,4 +612,36 @@ let cartoons = {
     ],
     colours: { p: [35, 45, 80] },
   },
+  banana: {
+    grid: [
+      '.......s',
+      '......yy',
+      '.....yyy',
+      'y...yyyy',
+      'yyyyyyy.',
+      '.yyyyy..',
+    ],
+    colours: { y: [50, 80, 96], s: [30, 50, 35] },
+  },
+  tin: {
+    grid: [
+      '..bbbb..',
+      '.bhbbbb.',
+      'tttttttt',
+      'tttttttt',
+      '.tttttt.',
+    ],
+    colours: { b: [30, 62, 72], h: [35, 45, 88], t: [220, 10, 60] },
+  },
+  raspberry: {
+    grid: [
+      '..gg..',
+      '.rrrr.',
+      'rhrrrr',
+      'rrrrrr',
+      '.rrrr.',
+      '..rr..',
+    ],
+    colours: { g: [110, 55, 50], r: [355, 80, 78], h: [355, 50, 95] },
+  },
 }

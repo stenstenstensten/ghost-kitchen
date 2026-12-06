@@ -1,0 +1,34 @@
+{
+  "title": "Tahini Banana Bread",
+  "serves": 8,
+  "source": "recipeTahiniBananaBread",
+  "steps": [
+    "Grease a loaf tin well and line it with baking paper.",
+    "Mash two ripe bananas in a large bowl until smooth.",
+    "Pour in 60 ml of olive oil and mix it through the banana.",
+    "Add 50g of tahini and stir until it is well combined.",
+    "Crack in one egg and beat it into the mixture well.",
+    "Add 80g of brown sugar and a dash of vanilla extract.",
+    "Mix everything together well until smooth and glossy.",
+    "In a separate bowl mix 80g flour with a teaspoon of baking powder.",
+    "Add a pinch of salt to the flour and stir it through.",
+    "Fold the dry mix into the banana mix until just combined.",
+    "Stir in a handful of raspberries, or any other berry.",
+    "Pour the batter into the tin and bake for about 50 minutes."
+  ],
+  "icons": [
+    "tin",
+    "banana",
+    "oil",
+    "jar",
+    "egg",
+    "whisk",
+    "bowl",
+    "flour",
+    "spices",
+    "whisk",
+    "raspberry",
+    "oven"
+  ],
+  "colourway": "Saffron"
+}
