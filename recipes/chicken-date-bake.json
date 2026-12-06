@@ -1,0 +1,34 @@
+{
+  "title": "Chicken Date Bake",
+  "serves": 4,
+  "source": "recipeChickenDateBake",
+  "steps": [
+    "Chop a bunch of oregano. Crush ten cloves of garlic.",
+    "Halve ten dried dates. Add half a cup of pitted green olives.",
+    "Add half a cup of capers with some of their brine.",
+    "Stir in 100 ml each of olive oil and red wine vinegar.",
+    "Pour over 8 to 12 chicken thighs. Marinate 12 hours or more.",
+    "Slice four to six potatoes into thin circles, under half a cm.",
+    "Grease an oven tray. Lay the potato slices on it, overlapping.",
+    "Heat the oven to 180 degrees while the tray is being prepared.",
+    "Lay the chicken and the chunky marinade on top of the potato.",
+    "Mix 100 ml white wine with 50 ml pomegranate molasses.",
+    "Pour the wine and molasses mixture evenly over the whole tray.",
+    "Bake for one hour, basting with the juices every 15 minutes."
+  ],
+  "icons": [
+    "herbs",
+    "date",
+    "jar",
+    "bowl",
+    "chicken",
+    "potato",
+    "tray",
+    "oven",
+    "garlic",
+    "whisk",
+    "pan",
+    "lemon"
+  ],
+  "colourway": "Rust"
+}

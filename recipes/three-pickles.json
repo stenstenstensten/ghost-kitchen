@@ -1,0 +1,34 @@
+{
+  "title": "Three Pickles",
+  "serves": 4,
+  "source": "recipeThreePickles",
+  "steps": [
+    "Slice a large zucchini, a shallot and a red chilli.",
+    "Salt the slices generously. Leave for a couple of hours.",
+    "Drain, pat dry and pack into a jar with dill and peppercorns.",
+    "Heat 100 ml each of cider and white wine vinegar in a pan.",
+    "Add a spoon of raw sugar and salt. Boil and stir until dissolved.",
+    "Pour the vinegar into the jar and seal. Cool, then chill it.",
+    "Roughly slice a wedge of white cabbage and put it in a jar.",
+    "Add a teaspoon of bouillon powder to the cabbage in a jar.",
+    "Add two teaspoons of soy sauce and a teaspoon of sesame oil.",
+    "Mix well. Leave for half an hour, then it is ready to eat.",
+    "Halve two lebanese cucumbers and cut them in thick slices.",
+    "Add a tablespoon of mirin and a teaspoon each of vinegar and oil."
+  ],
+  "icons": [
+    "zucchini",
+    "bowl",
+    "jar",
+    "pan",
+    "pot",
+    "herbs",
+    "cabbage",
+    "spices",
+    "sesame",
+    "knife",
+    "cucumber",
+    "rice"
+  ],
+  "colourway": "Emerald"
+}

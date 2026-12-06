@@ -1,0 +1,34 @@
+{
+  "title": "Sesame Soba Salad",
+  "serves": 4,
+  "source": "SesameSobaSalad",
+  "steps": [
+    "Toast half a cup of sesame seeds in a dry pan until golden.",
+    "Crush the toasted seeds in a pestle and mortar until fine.",
+    "Mix in five tablespoons each of soy sauce, rice vinegar and mirin.",
+    "Cook the soba noodles to the packet instructions. Rinse well.",
+    "Toss the noodles with half of the sesame dressing.",
+    "Cube an avocado and slice some radish and cucumber.",
+    "Roast a sweet potato until soft and golden. Let it cool a little.",
+    "Shred some cabbage and slice a yellow capsicum into strips.",
+    "Slice the snow peas or sugar snap peas on an angle.",
+    "Cube the tofu and soak a little wakame if you have it.",
+    "Pile the noodles and all the vegetables into a big bowl.",
+    "Drizzle with the remaining dressing and serve at once."
+  ],
+  "icons": [
+    "sesame",
+    "mortar",
+    "bowl",
+    "noodles",
+    "pot",
+    "avocado",
+    "tray",
+    "cabbage",
+    "knife",
+    "tofu",
+    "carrot",
+    "spices"
+  ],
+  "colourway": "Teal"
+}

@@ -1,0 +1,34 @@
+{
+  "title": "Fish Mex",
+  "serves": 2,
+  "source": "recipeFishMex",
+  "steps": [
+    "Grind half a cup of pumpkin seeds and two garlic cloves.",
+    "Dice a red pepper and two tomatoes. Chop a bunch of coriander.",
+    "Add chilli flakes, fresh chilli, ground coriander, cumin and paprika.",
+    "Add the juice and zest of one or two limes, half a lemon and salt.",
+    "Slice 400g of firm white fish into four even pieces.",
+    "Cover the fish with half the salsa. Marinate while you make rice.",
+    "Heat the oven to 200 degrees. Line a tray with baking paper.",
+    "Fry a diced brown onion in a little oil in a lidded pot until soft.",
+    "Add the spices, nuts and lime zest. Fry until toasted through.",
+    "Stir in a cup of rice to coat it, then add two cups of stock.",
+    "Boil, cover and cook on low for twelve minutes. Rest twelve more.",
+    "Bake the fish twelve minutes. Serve on rice with salsa and lime."
+  ],
+  "icons": [
+    "mortar",
+    "tomato",
+    "chilli",
+    "lemon",
+    "fish",
+    "bowl",
+    "tray",
+    "onion",
+    "spices",
+    "rice",
+    "pot",
+    "oven"
+  ],
+  "colourway": "Turquoise"
+}

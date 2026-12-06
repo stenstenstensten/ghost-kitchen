@@ -1,0 +1,34 @@
+{
+  "title": "Fish Herb Crumble",
+  "serves": 2,
+  "source": "recipeFishHerbCrumble",
+  "steps": [
+    "Finely dice a few sprigs of parsley and any other fresh herbs.",
+    "Mince two cloves of garlic and finely dice a red chilli.",
+    "Mix the herbs, garlic and chilli in a bowl with a cup of breadcrumbs.",
+    "Add five tablespoons of finely grated parmesan to the bowl.",
+    "Add the zest of a lemon to the crumb mix. Stir it through well.",
+    "Stir in 50 ml of olive oil, salt and pepper until crumbly.",
+    "Heat the oven to 200 degrees while you get the fish ready.",
+    "Line a baking tray with baking paper so nothing can stick to it.",
+    "Lay 300g of flathead fillets side by side on the lined tray.",
+    "Press the crumb firmly over the top of the fish to cover it.",
+    "Bake for twelve minutes, until the crumb is crunchy on top.",
+    "Serve the crumbed fish straight away with lemon wedges."
+  ],
+  "icons": [
+    "herbs",
+    "chilli",
+    "bowl",
+    "cheese",
+    "lemon",
+    "oil",
+    "oven",
+    "tray",
+    "fish",
+    "garlic",
+    "pan",
+    "knife"
+  ],
+  "colourway": "Azure"
+}

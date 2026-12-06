@@ -1,0 +1,34 @@
+{
+  "title": "Prawn Noodles",
+  "serves": 2,
+  "source": "recipePrawnNoodles",
+  "steps": [
+    "Mix 10 to 20 prawns with a tablespoon of ginger and five garlic cloves.",
+    "Add a sliced chilli, kecap manis and a tablespoon of sesame oil.",
+    "Cook 200g rice noodles for seven minutes. Rinse in cold water.",
+    "Mix a tablespoon of brown sugar with two of dark soy sauce.",
+    "Toss the cooled noodles in the sugar and soy mixture to coat.",
+    "Fry the noodles in an oiled pan for five minutes until crisp. Set aside.",
+    "Mix a sliced chilli with four tablespoons of black vinegar.",
+    "Cut broccoli into florets. Chop bok choy and spring onion.",
+    "Slice the snow peas, sugar snap peas or any other greens.",
+    "Heat a clean pan. Fry the prawns and marinade until coloured.",
+    "Add the greens and stir fry until barely cooked. Add beaten eggs.",
+    "Stir the noodles through. Serve with the chilli vinegar dressing."
+  ],
+  "icons": [
+    "prawn",
+    "chilli",
+    "noodles",
+    "bowl",
+    "garlic",
+    "pan",
+    "jar",
+    "broccoli",
+    "knife",
+    "pot",
+    "egg",
+    "spices"
+  ],
+  "colourway": "Copper"
+}
