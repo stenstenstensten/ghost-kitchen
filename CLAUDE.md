@@ -21,4 +21,5 @@ A p5.js drawing of a fold-up oven shown as a cross; each tap zooms to the next o
 
 - After changing the sketch: check it in the preview (`.claude/launch.json`, server `ghost-kitchen`), commit, push, and republish the gallery artifact (https://claude.ai/artifact/9iLfEDmz5hY3oZWPNFe67N, page `gallery.html`).
 - `exports/` is not in Git.
+- The pages load `glyphs.js` and `tower-module-portrait.js` with `?v=YYYYMMDD`. Bump it in every .html that uses them whenever either file changes, or phones and browsers keep the old copy for up to 10 minutes (new cartoons then go missing).
 - The artwork is generated landscape then rotated; crops and positions are in the landscape canvas's coordinates.
